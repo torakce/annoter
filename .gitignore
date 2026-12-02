@@ -1,51 +1,28 @@
-# Python
-__pycache__/
-*.py[cod]
-*.egg-info/
-*.egg
-.eggs/
-.Python
-
-# Virtual envs
-.venv/
-venv/
-env/
-
-# Build artifacts
+# Build trees (CMake, native/build_engine.py)
 build/
-dist/
-*.spec
+build-*/
+out/
+cmake-build-*/
+CMakeUserPresets.json
 
-# PyInstaller output
-/dist-onefile/
-/dist-onedir/
-/build-onefile/
-/build-onedir/
+# Fetched third-party sources (MuPDF and its submodules)
+native/deps/
+deps/
 
-# Editor / OS
+# IDEs and OS
+.vs/
 .vscode/
 .idea/
+*.user
 .DS_Store
 Thumbs.db
 
-# Tests / coverage
-.pytest_cache/
-.coverage
-htmlcov/
+# Python leftovers (tools/genplans.py)
+__pycache__/
+*.py[cod]
+
+# Synthetic plans and measurement results (tools/genplans.py)
+/bench/
 
 # Local config
 *.local
-
-# Dev screenshots / scratch images (root)
-/*.png
-build_*.log
-
-# Cowork session outputs
-Claude outputs/
-
-# Native display engine: built library and MuPDF sources (native/build_engine.py)
-src/annoter/engine/bin/
-native/deps/
-
-# Synthetic plans and bench results (tools/genplans.py, tools/bench_display.py)
-/bench/

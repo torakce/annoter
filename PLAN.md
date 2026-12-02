@@ -447,7 +447,7 @@ Each step ends with:
 
 The container has a quarter of the user's cores and draws with llvmpipe, so its longest frames (50 to 90 ms) and its times are not comparable: the user measures on his PC. "Next page" shows the next page at fit (design), where v0.4.0 kept the zoom.
 
-**Exe size.** Windows exe 11.8 MB (11,814,400 bytes), within 11 to 13 MB. The CJK fallback font alone is 3.6 MB. Linux exe 11.1 MB.
+**Exe size.** Windows exe 12.1 MB as built by CI (MSYS2, GCC 16; 12,090,880 bytes), 11.8 MB with the Ubuntu cross compiler: within 11 to 13 MB. The CJK fallback font alone is 3.6 MB. Linux exe 11.1 MB.
 
 **Deviations from the plan and the design.**
 - Next / previous page shows the page at fit, as the prototype does.

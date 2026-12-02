@@ -1,0 +1,131 @@
+# Builds Annoter 2 and runs its tests on Windows, Linux and macOS on every
+# push and pull request (PLAN.md section 2, "CI").
+#
+# MuPDF (native/deps/mupdf, fetched and patched by cmake/MuPDF.cmake) is
+# cached with its build folder: a cold build takes about 10 minutes, a warm
+# one seconds. The release job (tag v*) comes with step 6.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: false
+          install: >-
+            git make
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-ninja
+
+      - uses: actions/cache@v4
+        with:
+          path: native/deps
+          key: mupdf-windows-${{ hashFiles('cmake/MuPDF.cmake', 'native/patches/*.patch') }}
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Size of the exe
+        run: ls -l build/annoter.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: annoter-windows
+          path: build/annoter.exe
+          if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      # SDL3's X11 and Wayland backends (headers only, loaded at run time).
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev \
+            libxi-dev libxss-dev libxtst-dev libxkbcommon-dev \
+            libwayland-dev wayland-protocols libegl1-mesa-dev libgl1-mesa-dev \
+            libdbus-1-dev libdrm-dev libgbm-dev libdecor-0-dev
+
+      - uses: actions/cache@v4
+        with:
+          path: native/deps
+          key: mupdf-linux-${{ hashFiles('cmake/MuPDF.cmake', 'native/patches/*.patch') }}
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Size of the exe
+        run: ls -l build/annoter
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: annoter-linux
+          path: build/annoter
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-14
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: native/deps
+          key: mupdf-macos-${{ hashFiles('cmake/MuPDF.cmake', 'native/patches/*.patch') }}
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Size of the exe
+        run: ls -l build/annoter
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: annoter-macos
+          path: build/annoter
+          if-no-files-found: error

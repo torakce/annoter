@@ -7,7 +7,7 @@ Guidance for Claude Code in this repository. Read `PLAN.md` before doing anythin
 This repository holds **Annoter 2**, a rewrite of Annoter from scratch in C++ (branch `annoter2`). Annoter v0.x (Python, PySide6, PyMuPDF) is no longer developed. Its last release is `v0.4.0`, and its full source and history stay reachable at that tag: `git show v0.4.0:PLAN.md`, `git show v0.4.0:src/annoter/services/pdf_export.py`, and so on.
 
 What survives from v0.x in this tree:
-- `native/`: the tiled display engine taken from the user's viewer Lire, plus the MuPDF patch and the build script.
+- `native/`: the tiled display engine taken from the user's viewer Lire, plus the MuPDF patch (CMake builds MuPDF: `cmake/MuPDF.cmake`).
 - `tools/genplans.py`: generates synthetic heavy plans.
 - `resources/`: the IBM Plex fonts and the app icon.
 

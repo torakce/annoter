@@ -34,10 +34,10 @@ The user validated the core: C++, SDL3, Dear ImGui and MuPDF with Lire's patch a
 | Window, input, clipboard, file dialogs, drag and drop, high DPI | **SDL3** | One API on Windows, Linux and macOS. |
 | UI | **Dear ImGui** (no docking, no viewports) | Immediate mode: no floating windows to manage. |
 | GPU | SDL3's renderer (`SDL_Renderer`: Direct3D 11 on Windows, Metal on macOS, OpenGL elsewhere) with ImGui's `sdlrenderer3` backend | Least risk across the three OSes. Confirm in step 1; switch to SDL_GPU only if a measurement shows the need. |
-| PDF | **MuPDF 1.28.6 with Lire's patch** (`native/patches/`), statically linked | Rendering and annotation reading/writing. Options of `native/build_engine.py`: PDF only, no JavaScript, no XPS/EPUB/HTML/SVG, no Noto fonts, CJK fallback font kept. |
+| PDF | **MuPDF 1.28.6 with Lire's patch** (`native/patches/`), statically linked | Rendering and annotation reading/writing. Lire's options (`cmake/MuPDF.cmake`): PDF only, no JavaScript, no XPS/EPUB/HTML/SVG, no Noto fonts, CJK fallback font kept. |
 | Display engine | `native/src/engine.c`, compiled into the exe | Section 3. |
 | Fonts | UI: IBM Plex Sans and IBM Plex Mono (OFL, `resources/fonts/`; add Medium and SemiBold if needed). Text written into the PDF: Helvetica (base-14). | Base-14 needs no embedding and reads everywhere. |
-| Build | CMake; third-party code pinned (FetchContent or vendored) and statically linked; static C/C++ runtime | Windows: MSVC or mingw-w64. Lire uses mingw-w64, and `build_engine.py` already builds MuPDF with it. |
+| Build | CMake; third-party code pinned (FetchContent) and statically linked; static C/C++ runtime | Windows: **mingw-w64 only** (MSYS2 MINGW64 shell, or the cross compiler from Linux with `cmake/toolchain-mingw64.cmake`), because MuPDF is built by its own GNU Makefile, as in Lire. Pinned: SDL 3.4.20, Dear ImGui 1.93.0, doctest 2.4.12. |
 | Tests | doctest (single header) + `ctest` | Headless tests for the engine, the document model, persistence and undo. |
 | CI | GitHub Actions: Windows, Linux, macOS on every push; release job on a `v*` tag | The tag is created only with the user's go. |
 
@@ -58,11 +58,10 @@ Lire's engine adapted in v0.4.0. It provides:
 - memory budgets proportional to RAM;
 - whole-page thumbnails.
 
-C API: `native/include/annoter_engine.h`, version 2. It may evolve; bump `ANN_API_VERSION` when it does.
+C API: `native/include/annoter_engine.h`, version 3 (step 1 added `ann_page_annots`, the annotation count shown in the overview and the recent files). It may evolve; bump `ANN_API_VERSION` when it does.
 
 **In Annoter 2:**
-- The engine is compiled into the exe. There is no DLL and no ctypes any more, so `exports.def` / `exports.map` and the export check of `build_engine.py` become unnecessary.
-- `build_engine.py` remains the reference for fetching, patching and building MuPDF until CMake does it.
+- The engine is compiled into the exe. There is no DLL and no ctypes any more. `exports.def`, `exports.map` and `build_engine.py` were removed in step 1: `cmake/MuPDF.cmake` fetches, patches and builds MuPDF (`git show v0.4.0:native/build_engine.py` for the old script).
 - Tiles come out as premultiplied BGRA. Upload them as textures as they arrive. Keep them while the engine has not evicted them (`ann_poll_evicted`).
 - Never block the UI thread on the engine.
 
@@ -421,7 +420,46 @@ Each step ends with:
   - The Python app was removed.
   - `native/`, `tools/genplans.py`, fonts and icon kept.
   - Design exported to `docs/design/proposal3/`.
-- Next: step 1.
+- 2026-12-02: step 1 (Viewer) done on `claude/project-thread-buiels`, waiting for the user's validation. Details below.
+
+### Step 1 -- Viewer
+
+**Build.**
+- Windows, from an MSYS2 MINGW64 shell (packages `git make mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja`):
+  `cmake -S . -B build -G Ninja` then `cmake --build build`; the exe is `build/annoter.exe`.
+- Linux to Windows: `cmake -S . -B build-win -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-mingw64.cmake`.
+- Tests: `ctest --test-dir build`. CI: `.github/workflows/ci.yml` builds, tests and keeps the exe of the three OSes as run artifacts.
+- The first configure clones MuPDF into `native/deps/mupdf` (about 10 minutes for the first build).
+
+**Code layout.** `src/core/` holds what is testable without a window (zoom grid and view maths, settings file, SVG paths of the design's icons, labels). `src/app/` holds the SDL/ImGui app; `platform.cpp` is the only file with OS-dependent code (peak memory).
+
+**Measurement.** `annoter --bench plan.pdf [--bench-out result.md]` runs the actions of the v0.4.0 table and prints time to sharp, longest frame and peak memory. In the cloud container (4 cores, software OpenGL, no GPU), on a 15-page A0 plan from `genplans.py` (31 MB):
+
+| Action | v0.4.0 (user's PC) | Annoter 2 (container) |
+|---|---:|---:|
+| Open -> sharp page (fit) | 0.61 s | 0.34 s |
+| Zoom to detail (fit -> 300 %) | 0.08 s | 0.10 s |
+| 1 wheel notch | 0.01 s | 0.07 s |
+| Pan 800 x 400 px | 0.12 s | 0.15 s |
+| Next page | 0.02 s | 0.27 s |
+| Back to whole page | 0.02 s | 0.07 s |
+| Peak memory | 1192 MB | 462 MB |
+
+The container has a quarter of the user's cores and draws with llvmpipe, so its longest frames (50 to 90 ms) and its times are not comparable: the user measures on his PC. "Next page" shows the next page at fit (design), where v0.4.0 kept the zoom.
+
+**Exe size.** Windows exe 11.8 MB (11,814,400 bytes), within 11 to 13 MB. The CJK fallback font alone is 3.6 MB. Linux exe 11.1 MB.
+
+**Deviations from the plan and the design.**
+- Next / previous page shows the page at fit, as the prototype does.
+- 100 % is on Ctrl+1 (keyboard only, the pill has no 100 % button). The wheel zooms without Ctrl, as in v0.x.
+- Controls of later steps (search, undo, redo, the annotation list, Saved, the annotation tools and most menu items) are drawn disabled, so the layout is the final one.
+- IBM Plex Sans SemiBold added (titles, active tab, as in the design).
+- Engine API version 3 (`ann_page_annots`).
+- A password-protected PDF shows an error message: there is no password prompt in the design.
+- Inactive tabs keep their tiles until the engine evicts them.
+- The release job (tag `v*`) moves to step 6.
+
+- Next: the user's validation of step 1, then the proposal to merge `annoter2` into `master`.
 
 ---
 

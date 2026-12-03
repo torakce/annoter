@@ -1,4 +1,4 @@
-# Build trees (CMake, native/build_engine.py)
+# Build trees (CMake)
 build/
 build-*/
 out/

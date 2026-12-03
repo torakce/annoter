@@ -1,23 +1,21 @@
 /*
- * annoter_engine.h -- tiled PDF display engine for Annoter (C ABI).
+ * annoter_engine.h -- tiled PDF display engine for Annoter (C API).
  *
  * The engine comes from the user's viewer Lire (src/core.c): MuPDF 1.28.6
  * with Lire's performance patch, one display list per page built once,
  * 512 px tiles rendered in parallel, zoom levels on the wheel grid
  * (x 2^(1/3) per notch), background prefetch and RAM-proportional budgets.
- * It only *displays* pages; Annoter keeps PyMuPDF for everything else.
+ * It only *displays* pages.
  *
- * Rules of use (see PLAN.md, "Native display engine from Lire"):
- *  - every function is called from one thread (Qt's UI thread);
+ * Rules of use (see PLAN.md, section 3):
+ *  - every function is called from one thread (the app's UI thread);
  *  - the engine's threads never call back: the host polls while
  *    ann_busy() reports work in progress;
- *  - the library exports nothing but the ann_* functions below (MuPDF is
- *    linked statically and kept private, so PyMuPDF can live in the same
- *    process);
  *  - the PDF file is read into memory and never kept open.
  *
- * Status: declarations validated on 2026-11-23; implementation in
- * native/src/engine.c. API version 2 (2026-11-24) adds the thumbnails.
+ * Annoter 2 compiles the engine into its exe (native/src/engine.c).
+ * API version 2 (2026-11-24) added the thumbnails; version 3 (2026-12-02)
+ * adds ann_page_annots.
  */
 #ifndef ANNOTER_ENGINE_H
 #define ANNOTER_ENGINE_H
@@ -28,15 +26,9 @@
 extern "C" {
 #endif
 
-#if defined(_WIN32) && defined(ANN_BUILDING)
-#define ANN_API __declspec(dllexport)
-#elif defined(ANN_BUILDING)
-#define ANN_API __attribute__((visibility("default")))
-#else
 #define ANN_API
-#endif
 
-#define ANN_API_VERSION 2
+#define ANN_API_VERSION 3
 
 /* Level of the page thumbnails (ann_set_thumbnails): whole page, view
    rotation 0, every annotation drawn (thumbnails show the PDF as saved). */
@@ -84,10 +76,14 @@ ANN_API int  ann_reload_memory(ann_doc *d, const void *data, size_t size,
 ANN_API void ann_close(ann_doc *d);
 
 ANN_API int  ann_page_count(ann_doc *d);
-ANN_API int  ann_page_bounds(ann_doc *d, int page, float rect[4]);  /* points, frame of PyMuPDF page.rect */
+ANN_API int  ann_page_bounds(ann_doc *d, int page, float rect[4]);  /* points, MuPDF page frame (top-left origin) */
+/* Annotations of a page as saved in the PDF (links, popups and form
+   widgets excluded); -1 until the engine has analysed the page (it does,
+   in the background, for every page when thumbnails are on). */
+ANN_API int  ann_page_annots(ann_doc *d, int page);
 
-/* Annotations Annoter draws as Qt items, by PDF object number (PyMuPDF
-   annot.xref): never rasterized. Rebuilds the page's overlay list only. */
+/* Annotations the app draws itself, by PDF object number: never
+   rasterized. Rebuilds the page's overlay list only. */
 ANN_API int  ann_set_hidden_annots(ann_doc *d, int page, const int *xrefs, int count);
 ANN_API int  ann_set_flags(ann_doc *d, int flags);            /* drops the tiles */
 

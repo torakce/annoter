@@ -3,7 +3,7 @@
  *
  * Derived from the engine part of Lire's src/core.c (torakce/Lire v1.2.1).
  * Lire's window, tabs, UI text and OpenGL drawing are not carried over:
- * Annoter draws with Qt and polls this library for finished tiles.
+ * Annoter draws the tiles itself and polls the engine for finished ones.
  *
  * Principle (as in Lire):
  *  - Each page is analysed ONCE (by a loader thread) into MuPDF display
@@ -89,6 +89,7 @@ typedef struct {
 	int thumb_only;         /* analysed for its thumbnail only: lists freed at once */
 	size_t lbytes;
 	int *hidden, nhidden;   /* sorted object numbers of hidden annotations */
+	int nannots;            /* annotations of the page, -1 until analysed */
 	unsigned epoch;
 	Job *ready;
 } Page;
@@ -456,7 +457,7 @@ static int hidden_has(const int *v, int n, int num)
    list of page i. Returns 0 on success. */
 static int build_lists(fz_context *c, fz_document *doc, int i, fz_cookie *cookie, fz_rect *bounds,
 		fz_display_list **list, fz_display_list **olist, fz_display_list **alist,
-		const int *hidden, int nhidden)
+		const int *hidden, int nhidden, int *nannots)
 {
 	fz_page *page = NULL;
 	fz_device *dev = NULL;
@@ -485,6 +486,9 @@ static int build_lists(fz_context *c, fz_document *doc, int i, fz_cookie *cookie
 		pp = pdf_page_from_fz_page(c, page);
 		if (pp) {
 			pdf_annot *a;
+			*nannots = 0;
+			for (a = pdf_first_annot(c, pp); a; a = pdf_next_annot(c, a))
+				++*nannots;    /* MuPDF keeps links, popups and widgets out of this list */
 			for (a = pdf_first_annot(c, pp); a && !(cookie && cookie->abort); a = pdf_next_annot(c, a)) {
 				if (nhidden && hidden_has(hidden, nhidden, pdf_to_num(c, pdf_annot_obj(c, a))))
 					continue;
@@ -582,7 +586,7 @@ static void loader_main(void *arg)
 		fz_display_list *list, *olist = NULL, *alist;
 		fz_document *doc;
 		fz_rect lb;
-		int r, thumb = 0, tgray = 0;
+		int r, thumb = 0, tgray = 0, nannots = 0;
 		fz_irect trect = fz_empty_irect;
 		fz_matrix tctm = fz_identity;
 		unsigned tepoch = 0;
@@ -646,7 +650,7 @@ static void loader_main(void *arg)
 			}
 		}
 		mutex_unlock(&e->mu);
-		r = build_lists(c, doc, i, &p->lcookie, &lb, &list, &olist, &alist, hidden, nh);
+		r = build_lists(c, doc, i, &p->lcookie, &lb, &list, &olist, &alist, hidden, nh, &nannots);
 		free(hidden);
 		if (r == 0 && thumb && !p->lcookie.abort)
 			tpix = render_area(c, trect, tctm, list, alist, &p->lcookie, tgray);
@@ -669,6 +673,7 @@ static void loader_main(void *arg)
 				p->bounds_differ = 1;
 			}
 			d->list_bytes -= p->lbytes;
+			p->nannots = nannots;
 			p->list = list;
 			p->olist = olist;
 			p->alist = alist;
@@ -950,6 +955,7 @@ static int doc_load(ann_doc *d, fz_buffer *buf, const char *password)
 		if (fz_is_empty_rect(r) || r.x1 - r.x0 < 1 || r.y1 - r.y0 < 1)
 			r = fz_make_rect(0, 0, 595, 842);
 		d->pages[i].bounds = r;
+		d->pages[i].nannots = -1;
 		if (r.x1 - r.x0 > d->max_page_dim) d->max_page_dim = r.x1 - r.x0;
 		if (r.y1 - r.y0 > d->max_page_dim) d->max_page_dim = r.y1 - r.y0;
 	}
@@ -1440,8 +1446,8 @@ ann_engine *ann_engine_new(const ann_config *cfg)
 	fz_set_graphics_aa_level(e->ctx, 6);
 	fz_set_text_aa_level(e->ctx, 8);
 
-	/* RAM-proportional budgets, a bit below Lire's (Annoter and PyMuPDF
-	   hold memory too): 32 GB -> 1 GB of tiles and 2 GB of lists,
+	/* RAM-proportional budgets, a bit below Lire's (the app holds
+	   memory too): 32 GB -> 1 GB of tiles and 2 GB of lists,
 	   8 GB -> 0.67 GB and 0.8 GB. */
 	ram = ram_bytes();
 	e->tex_budget = (size_t)fmin(fmax(ram / 12.0, 256.0 * (1 << 20)), 1024.0 * (1 << 20));
@@ -1605,6 +1611,17 @@ static int cmp_int(const void *a, const void *b)
 {
 	int x = *(const int *)a, y = *(const int *)b;
 	return x < y ? -1 : x > y;
+}
+
+int ann_page_annots(ann_doc *d, int page)
+{
+	int n;
+	if (!d) return ANN_ERR_ARG;
+	if (page < 0 || page >= d->npages) return ANN_ERR_PAGE;
+	mutex_lock(&d->eng->mu);
+	n = d->pages[page].nannots;
+	mutex_unlock(&d->eng->mu);
+	return n;
 }
 
 int ann_set_hidden_annots(ann_doc *d, int page, const int *xrefs, int count)

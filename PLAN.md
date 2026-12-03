@@ -445,6 +445,20 @@ Each step ends with:
 | Back to whole page | 0.02 s | 0.07 s |
 | Peak memory | 1192 MB | 462 MB |
 
+On the user's PC (2026-12-03, same machine as the v0.4.0 reference, 15-page plan):
+
+| Action | v0.4.0 | Annoter 2 | Longest frame |
+|---|---:|---:|---:|
+| Open -> sharp page (fit) | 0.61 s | 0.63 s | 44 ms |
+| Zoom to detail (fit -> 300 %) | 0.08 s | 0.05 s | 23 ms |
+| 1 wheel notch | 0.01 s | 0.02 s | 25 ms |
+| Pan 800 x 400 px | 0.12 s | 0.03 s | **67 ms** |
+| Next page | 0.02 s | 0.03 s (at fit) | 26 ms |
+| Back to whole page | 0.02 s | 0.02 s | 22 ms |
+| Peak memory | 1192 MB | 596 MB | |
+
+The 67 ms frame during the pan breaks the 50 ms budget: the bench now splits the longest frame into UI, draw and present to find its cause. Open and 1 notch are within 0.01 to 0.02 s of v0.4.0.
+
 The container has a quarter of the user's cores and draws with llvmpipe, so its longest frames (50 to 90 ms) and its times are not comparable: the user measures on his PC. "Next page" shows the next page at fit (design), where v0.4.0 kept the zoom.
 
 **Exe size.** Windows exe 12.1 MB as built by CI (MSYS2, GCC 16; 12,090,880 bytes), 11.8 MB with the Ubuntu cross compiler: within 11 to 13 MB. The CJK fallback font alone is 3.6 MB. Linux exe 11.1 MB.

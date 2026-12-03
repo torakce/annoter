@@ -10,9 +10,14 @@
 
 namespace annoter {
 
-void Bench::frame_time(double ms)
+void Bench::frame_time(double ms, double ui_ms, double draw_ms, double present_ms)
 {
-    if (measuring_) freeze_ = std::max(freeze_, ms);
+    if (measuring_ && ms > freeze_) {
+        freeze_ = ms;
+        ui_ = ui_ms;
+        draw_ = draw_ms;
+        present_ = present_ms;
+    }
 }
 
 void Bench::poll_time(double ms)
@@ -26,6 +31,7 @@ void Bench::start(const char *name)
     t0_ = now_ms();
     freeze_ = 0;
     poll_ = 0;
+    ui_ = draw_ = present_ = 0;
     measuring_ = true;
     settled_frames_ = 0;
     deadline_ = t0_ + 120000.0;
@@ -33,7 +39,7 @@ void Bench::start(const char *name)
 
 void Bench::finish()
 {
-    rows_.push_back({action_, now_ms() - t0_, freeze_, poll_});
+    rows_.push_back({action_, now_ms() - t0_, freeze_, poll_, ui_, draw_, present_});
     measuring_ = false;
     ++state_;
 }
@@ -106,13 +112,14 @@ bool Bench::step(App &app)
 void Bench::report()
 {
     char line[256];
-    std::string s = "| Action | Time to sharp | Longest frame | Longest tile integration |\n|---|---:|---:|---:|\n";
+    std::string s = "| Action | Time to sharp | Longest frame | of which UI / draw / present | Longest tile integration |\n"
+                    "|---|---:|---:|---:|---:|\n";
     for (const Row &r : rows_) {
-        snprintf(line, sizeof line, "| %s | %.2f s | %.0f ms | %.0f ms |\n", r.action.c_str(), r.sharp_ms / 1000.0,
-                 r.freeze_ms, r.poll_ms);
+        snprintf(line, sizeof line, "| %s | %.2f s | %.0f ms | %.0f / %.0f / %.0f ms | %.0f ms |\n", r.action.c_str(),
+                 r.sharp_ms / 1000.0, r.freeze_ms, r.ui_ms, r.draw_ms, r.present_ms, r.poll_ms);
         s += line;
     }
-    snprintf(line, sizeof line, "| Peak memory of the process | %.0f MB | | |\n", peak_memory_bytes() / 1048576.0);
+    snprintf(line, sizeof line, "| Peak memory of the process | %.0f MB | | | |\n", peak_memory_bytes() / 1048576.0);
     s += line;
     std::fputs(s.c_str(), stdout);
     std::fflush(stdout);

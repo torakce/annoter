@@ -166,8 +166,10 @@ int main(int argc, char **argv)
             ImGui_ImplSDLRenderer3_NewFrame();
             ImGui_ImplSDL3_NewFrame();
             ImGui::NewFrame();
+            const double t_ui = now_ms();
             busy = app.frame();
             ImGui::Render();
+            const double t_draw = now_ms();
             SDL_SetRenderScale(renderer, io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
             SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
             SDL_RenderClear(renderer);
@@ -185,11 +187,12 @@ int main(int argc, char **argv)
                     app.request_quit();
                 }
             }
+            const double t_present = now_ms();
             SDL_RenderPresent(renderer);
             if (frames_left > 0) --frames_left;
             const double now = now_ms();
             if (bench) {
-                bench->frame_time(now - last);
+                bench->frame_time(now - last, t_draw - t_ui, t_present - t_draw, now - t_present);
                 if (bench->done()) app.request_quit();
             }
             last = now;

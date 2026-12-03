@@ -1,0 +1,1612 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Annoter 2 — proposal 3</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="position: relative; width: 1440px; height: 900px; display: flex; flex-direction: column; overflow: hidden; background: {{T.chrome}}; color: {{T.text}}; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 13px">
+
+<!-- ================= TOP BAR: menu, tabs, actions ================= -->
+<header style="height: 44px; flex: none; display: flex; align-items: center; gap: 4px; padding: 0 10px 0 9px; background: {{T.chrome}}; border-bottom: 1px solid {{T.border}}; position: relative; z-index: 30">
+  <button type="button" aria-label="Menu" title="Menu" aria-expanded="{{menuOpen}}" onClick="{{toggleMenu}}" style="width: 34px; height: 34px; flex: none; border: 0; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: {{T.icon}}; background: {{menuBg}}">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
+  </button>
+  <div role="tablist" aria-label="Open drawings" style="display: flex; align-items: flex-end; align-self: stretch; gap: 2px; margin-left: 6px; min-width: 0">
+    <sc-for list="{{tabs}}" as="tb" hint-placeholder-count="2">
+      <div style="display: flex; align-items: center; height: 34px; align-self: flex-end; max-width: 250px; border-radius: 8px 8px 0 0; background: {{tb.bg}}; border: {{tb.border}}; border-bottom: 0; box-sizing: border-box">
+        <button type="button" role="tab" aria-selected="{{tb.on}}" title="{{tb.name}}" onClick="{{tb.pick}}" style="display: flex; align-items: center; gap: 7px; min-width: 0; height: 100%; padding: 0 4px 0 12px; border: 0; background: transparent; color: {{tb.fg}}; font: inherit; font-size: 12.5px; font-weight: {{tb.weight}}; cursor: pointer">
+          <sc-if value="{{tb.dirty}}" hint-placeholder-val="{{ false }}"><span title="Unsaved changes" style="flex: none; width: 6px; height: 6px; border-radius: 50%; background: {{T.accentFg}}"></span></sc-if>
+          <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{tb.name}}</span>
+        </button>
+        <button type="button" aria-label="{{tb.closeLabel}}" title="Close (Ctrl+W)" onClick="{{tb.close}}" style="flex: none; width: 24px; height: 24px; margin-right: 5px; border: 0; border-radius: 6px; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; color: {{T.text3}}">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+        </button>
+      </div>
+    </sc-for>
+    <button type="button" aria-label="New tab" title="New tab (Ctrl+T)" onClick="{{newTab}}" style="flex: none; width: 30px; height: 30px; margin: 0 0 2px 2px; align-self: center; border: 0; border-radius: 7px; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; color: {{T.icon}}">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+    </button>
+  </div>
+  <div style="flex: 1"></div>
+  <button type="button" aria-label="Commands" title="Find a command (Ctrl+K)" onClick="{{openPalette}}" style="width: 34px; height: 34px; flex: none; border: 0; border-radius: 8px; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; color: {{T.icon}}">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 1 1 0 13a6.5 6.5 0 1 1 0-13zM15.5 15.5L20 20"></path></svg>
+  </button>
+  <sc-if value="{{hasDoc}}" hint-placeholder-val="{{ true }}">
+    <div style="display: flex; align-items: center; gap: 2px">
+      <button type="button" aria-label="Undo" title="Undo (Ctrl+Z)" onClick="{{undo}}" style="width: 34px; height: 34px; border: 0; border-radius: 8px; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; color: {{undoFg}}">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"></path></svg>
+      </button>
+      <button type="button" aria-label="Redo" title="Redo (Ctrl+Y)" style="width: 34px; height: 34px; border: 0; border-radius: 8px; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; color: {{T.iconOff}}">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13"></path></svg>
+      </button>
+      <span style="width: 1px; height: 22px; background: {{T.sep}}; margin: 0 6px"></span>
+      <button type="button" aria-pressed="{{panelOpen}}" title="Annotation list (F4)" onClick="{{togglePanel}}" style="height: 32px; display: flex; align-items: center; gap: 7px; padding: 0 9px; border-radius: 8px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; background: {{listBtn.bg}}; color: {{listBtn.fg}}; border: {{listBtn.border}}">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4.5 5.5h.01M4.5 11.5h.01M4.5 17.5h.01"></path></svg>
+        <span style="font-family: 'IBM Plex Mono', monospace">{{annCount}}</span>
+      </button>
+      <button type="button" onClick="{{save}}" title="Save (Ctrl+S)" style="height: 32px; margin-left: 6px; padding: 0 16px; border: 0; border-radius: 8px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; background: {{saveBg}}; color: {{saveFg}}">{{saveLabel}}</button>
+    </div>
+  </sc-if>
+</header>
+
+<!-- ================= BODY ================= -->
+<div style="flex: 1; display: flex; min-height: 0">
+
+  <nav aria-label="Tools" style="width: 52px; flex: none; display: flex; flex-direction: column; align-items: center; padding: 8px 0; background: {{T.chrome}}; border-right: 1px solid {{T.border}}; opacity: {{dockOpacity}}">
+    <sc-for list="{{toolGroups}}" as="g" hint-placeholder-count="3">
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 3px; width: 38px; padding: {{g.pad}}; border-top: {{g.border}}">
+        <sc-for list="{{g.tools}}" as="t" hint-placeholder-count="3">
+          <button type="button" aria-label="{{t.tip}}" title="{{t.tip}}" aria-pressed="{{t.pressed}}" onClick="{{t.pick}}" style="width: 38px; height: 38px; border: 0; border-radius: 9px; display: flex; align-items: center; justify-content: center; cursor: pointer; background: {{t.bg}}; color: {{t.fg}}">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.d}}"></path></svg>
+          </button>
+        </sc-for>
+      </div>
+    </sc-for>
+  </nav>
+
+  <!-- ================= CANVAS ================= -->
+  <main aria-label="Drawing" onWheel="{{onWheel}}" onPointerDown="{{onDown}}" onPointerMove="{{onMove}}" onPointerUp="{{onUp}}" onPointerEnter="{{onEnter}}" onPointerLeave="{{onLeave}}" onDragOver="{{onDragOver}}" onDrop="{{onDrop}}" onContextMenu="{{onContext}}" style="flex: 1; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; background-color: {{T.canvas}}; background-image: radial-gradient({{T.dots}} 1px, transparent 1.2px); background-size: 22px 22px; cursor: {{canvasCursor}}">
+
+    <!-- right-click menu: Paste only -->
+    <sc-if value="{{cm.show}}" hint-placeholder-val="{{ false }}">
+      <div role="menu" aria-label="Drawing" style="position: absolute; left: {{cm.x}}px; top: {{cm.y}}px; z-index: 60; width: 180px; padding: 5px; background: {{T.pill}}; border: 1px solid {{T.pillBorder}}; border-radius: 10px; box-shadow: {{T.shadow}}">
+        <button type="button" role="menuitem" onClick="{{cm.paste}}" style="display: flex; justify-content: space-between; align-items: center; width: 100%; height: 32px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; font: inherit; font-size: 13px; color: {{T.text}}; cursor: pointer; text-align: left"><span>Paste</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; color: {{T.text3}}">Ctrl+V</span></button>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{showSheet}}" hint-placeholder-val="{{ true }}">
+      <button type="button" aria-label="Clear selection" onClick="{{deselect}}" style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; padding: 0; background: transparent; cursor: inherit"></button>
+
+      <div data-sheet="1" style="position: relative; width: 990px; height: 700px; flex: none; box-shadow: {{T.sheetShadow}}; transform: translate({{v.tx}}px, {{v.ty}}px) scale({{v.sc}}); transform-origin: center center">
+        <button type="button" aria-label="Clear selection" onClick="{{deselect}}" style="position: absolute; left: 0; top: 0; width: 990px; height: 700px; border: 0; padding: 0; background: transparent; cursor: inherit"></button>
+
+        <!-- content of the PDF -->
+        <svg width="990" height="700" viewBox="0 0 990 700" aria-hidden="true" style="position: absolute; left: 0; top: 0; pointer-events: none; font-family: Arial, Helvetica, sans-serif">
+          <defs>
+            <pattern id="hatch3" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#2A2A28" stroke-width="0.7"></line></pattern>
+          </defs>
+          <rect x="0" y="0" width="990" height="700" fill="#FFFFFF"></rect>
+          <g fill="none" stroke="#2A2A28" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="16" y="16" width="958" height="668" stroke-width="1.4"></rect>
+            <path d="M255.5 16v8M495 16v8M734.5 16v8M255.5 684v-8M495 684v-8M734.5 684v-8M16 238.7h8M16 461.3h8M974 238.7h-8M974 461.3h-8" stroke-width="0.8"></path>
+            <path d="M160 190H440A20 20 0 0 1 460 210V390A20 20 0 0 1 440 410H160A20 20 0 0 1 140 390V210A20 20 0 0 1 160 190Z" stroke-width="1.6"></path>
+            <circle cx="300" cy="300" r="50" stroke-width="1.6"></circle>
+            <circle cx="300" cy="300" r="65" stroke-width="0.8" stroke-dasharray="6 3"></circle>
+            <circle cx="175" cy="225" r="12" stroke-width="1.6"></circle>
+            <circle cx="425" cy="225" r="12" stroke-width="1.6"></circle>
+            <circle cx="175" cy="375" r="12" stroke-width="1.6"></circle>
+            <circle cx="425" cy="375" r="12" stroke-width="1.6"></circle>
+            <path d="M108 300H492M300 168V432M153 225H197M175 203V247M403 225H447M425 203V247M153 375H197M175 353V397M403 375H447M425 353V397" stroke-width="0.6" stroke-dasharray="16 3 2 3"></path>
+            <path d="M300 156V168M300 432V444" stroke-width="2.2"></path>
+            <path d="M300 162H316M300 438H316" stroke-width="0.9"></path>
+            <path d="M600 190H640V235H680V250H600Z" fill="url(#hatch3)" stroke-width="1.6"></path>
+            <path d="M600 350H680V365H640V410H600Z" fill="url(#hatch3)" stroke-width="1.6"></path>
+            <path d="M584 300H702" stroke-width="0.6" stroke-dasharray="16 3 2 3"></path>
+            <g stroke-width="0.7">
+              <path d="M140 414V452M460 414V452M140 446H460"></path>
+              <path d="M136 190H98M136 410H98M104 190V410"></path>
+              <path d="M600 186V150M640 186V166M680 231V150M600 172H640M600 156H680"></path>
+              <path d="M684 235H720M684 365H720M714 235V365"></path>
+              <path d="M264.6 264.6L236 172H194"></path>
+              <path d="M166.5 383.5L150 470H108"></path>
+            </g>
+          </g>
+          <g fill="#2A2A28" stroke="none">
+            <polygon points="140,446 148,443.5 148,448.5"></polygon>
+            <polygon points="460,446 452,443.5 452,448.5"></polygon>
+            <polygon points="104,190 101.5,198 106.5,198"></polygon>
+            <polygon points="104,410 101.5,402 106.5,402"></polygon>
+            <polygon points="600,172 607,170 607,174"></polygon>
+            <polygon points="640,172 633,170 633,174"></polygon>
+            <polygon points="600,156 607,154 607,158"></polygon>
+            <polygon points="680,156 673,154 673,158"></polygon>
+            <polygon points="714,235 711.5,243 716.5,243"></polygon>
+            <polygon points="714,365 711.5,357 716.5,357"></polygon>
+            <polygon points="264.6,264.6 259.8,257.7 264.6,256.2"></polygon>
+            <polygon points="166.5,383.5 164.2,391.6 168.9,390.7"></polygon>
+            <polygon points="316,162 309,159.5 309,164.5"></polygon>
+            <polygon points="316,438 309,435.5 309,440.5"></polygon>
+          </g>
+          <g fill="#2A2A28" font-size="11">
+            <text x="300" y="441" text-anchor="middle">160</text>
+            <text transform="translate(99 300) rotate(-90)" text-anchor="middle">110</text>
+            <text x="620" y="168" text-anchor="middle">20</text>
+            <text x="640" y="152" text-anchor="middle">40</text>
+            <text transform="translate(709 300) rotate(-90)" text-anchor="middle">Ø65</text>
+            <text x="196" y="168">Ø50 H7</text>
+            <text x="110" y="466">4× Ø12</text>
+            <text x="320" y="159" font-size="12" font-weight="700">A</text>
+            <text x="320" y="435" font-size="12" font-weight="700">A</text>
+            <text x="640" y="434" text-anchor="middle" font-size="12" font-weight="700">A-A</text>
+            <text x="30" y="674" font-size="9">Tolérances générales ISO 2768-mK · Cotes en mm</text>
+            <text x="135" y="12.5" font-size="8" text-anchor="middle">1</text>
+            <text x="375" y="12.5" font-size="8" text-anchor="middle">2</text>
+            <text x="615" y="12.5" font-size="8" text-anchor="middle">3</text>
+            <text x="855" y="12.5" font-size="8" text-anchor="middle">4</text>
+            <text x="8" y="130" font-size="8" text-anchor="middle">A</text>
+            <text x="8" y="353" font-size="8" text-anchor="middle">B</text>
+            <text x="8" y="575" font-size="8" text-anchor="middle">C</text>
+          </g>
+          <g fill="none" stroke="#2A2A28">
+            <rect x="634" y="594" width="340" height="90" stroke-width="1.4"></rect>
+            <path d="M634 616H974M634 638H974M634 661H974M744 616V684M864 616V684" stroke-width="0.7"></path>
+          </g>
+          <g fill="#6A6A66" font-size="7">
+            <text x="640" y="624">MATIÈRE</text><text x="750" y="624">ÉCHELLE</text><text x="870" y="624">FORMAT</text>
+            <text x="640" y="646">DESSINÉ</text><text x="750" y="646">DATE</text><text x="870" y="646">INDICE</text>
+            <text x="640" y="669">PROJET</text><text x="750" y="669">VÉRIFIÉ</text><text x="870" y="669">FOLIO</text>
+          </g>
+          <g fill="#2A2A28" font-size="9.5">
+            <text x="640" y="634">S235JR</text><text x="750" y="634">1:2</text><text x="870" y="634">A3</text>
+            <text x="640" y="656">J. Martin</text><text x="750" y="656">12/11/2026</text><text x="870" y="656">C</text>
+            <text x="640" y="679">Ligne 4</text><text x="750" y="679">—</text>
+          </g>
+        </svg>
+        <div aria-hidden="true" style="position: absolute; left: 644px; top: 599px; width: 320px; display: flex; justify-content: space-between; font-family: Arial, Helvetica, sans-serif; font-size: 12px; font-weight: 700; color: #2A2A28; pointer-events: none"><span>{{doc.title}}</span><span>{{doc.num}}</span></div>
+        <div aria-hidden="true" style="position: absolute; left: 870px; top: 670px; font-family: Arial, Helvetica, sans-serif; font-size: 9.5px; line-height: 12px; color: #2A2A28; pointer-events: none">{{doc.page}} / {{doc.pages}}</div>
+
+        <!-- pasted images: under the other annotations, so an arrow can point into a picture -->
+        <sc-for list="{{imgs}}" as="im" hint-placeholder-count="1">
+          <img alt="{{im.alt}}" src="{{im.src}}" draggable="false" style="position: absolute; left: {{im.x}}px; top: {{im.y}}px; width: {{im.w}}px; height: {{im.h}}px; opacity: {{im.op}}; box-sizing: border-box; border: {{im.border}}; pointer-events: none">
+        </sc-for>
+
+        <!-- Annoter's layer -->
+        <svg width="990" height="700" viewBox="0 0 990 700" aria-hidden="true" style="position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible">
+          <line display="{{a.c1.disp}}" x1="506" y1="{{a.c1.y1}}" x2="432.5" y2="215.6" stroke="{{a.c1.color}}" stroke-width="{{a.c1.w}}" stroke-linecap="round"></line>
+          <polygon display="{{a.c1.e.fillDisp}}" points="{{a.c1.e.fill}}" fill="{{a.c1.color}}"></polygon>
+          <polyline display="{{a.c1.e.openDisp}}" points="{{a.c1.e.open}}" fill="none" stroke="{{a.c1.color}}" stroke-width="{{a.c1.w}}" stroke-linecap="round" stroke-linejoin="round"></polyline>
+          <circle display="{{a.c1.e.dotDisp}}" cx="432.5" cy="215.6" r="{{a.c1.e.r}}" fill="{{a.c1.color}}"></circle>
+
+          <line display="{{a.c2.disp}}" x1="350" y1="{{a.c2.y1}}" x2="343.3" y2="275" stroke="{{a.c2.color}}" stroke-width="{{a.c2.w}}" stroke-linecap="round"></line>
+          <polygon display="{{a.c2.e.fillDisp}}" points="{{a.c2.e.fill}}" fill="{{a.c2.color}}"></polygon>
+          <polyline display="{{a.c2.e.openDisp}}" points="{{a.c2.e.open}}" fill="none" stroke="{{a.c2.color}}" stroke-width="{{a.c2.w}}" stroke-linecap="round" stroke-linejoin="round"></polyline>
+          <circle display="{{a.c2.e.dotDisp}}" cx="343.3" cy="275" r="{{a.c2.e.r}}" fill="{{a.c2.color}}"></circle>
+
+          <line display="{{a.a3.disp}}" x1="{{a.a3.x1}}" y1="{{a.a3.y1}}" x2="{{a.a3.x2}}" y2="{{a.a3.y2}}" stroke="{{a.a3.color}}" stroke-width="{{a.a3.w}}" stroke-dasharray="{{a.a3.dash}}" stroke-linecap="butt"></line>
+          <polygon display="{{a.a3.ea.fillDisp}}" points="{{a.a3.ea.fill}}" fill="{{a.a3.color}}"></polygon>
+          <polyline display="{{a.a3.ea.openDisp}}" points="{{a.a3.ea.open}}" fill="none" stroke="{{a.a3.color}}" stroke-width="{{a.a3.w}}" stroke-linecap="round" stroke-linejoin="round"></polyline>
+          <circle display="{{a.a3.ea.dotDisp}}" cx="822" cy="206" r="{{a.a3.ea.r}}" fill="{{a.a3.color}}"></circle>
+          <polygon display="{{a.a3.eb.fillDisp}}" points="{{a.a3.eb.fill}}" fill="{{a.a3.color}}"></polygon>
+          <polyline display="{{a.a3.eb.openDisp}}" points="{{a.a3.eb.open}}" fill="none" stroke="{{a.a3.color}}" stroke-width="{{a.a3.w}}" stroke-linecap="round" stroke-linejoin="round"></polyline>
+          <circle display="{{a.a3.eb.dotDisp}}" cx="688" cy="238" r="{{a.a3.eb.r}}" fill="{{a.a3.color}}"></circle>
+
+          <polyline display="{{a.f4.disp}}" points="{{a.f4.leader}}" fill="none" stroke="{{a.f4.color}}" stroke-width="1.4" stroke-linejoin="round"></polyline>
+          <polygon display="{{a.f4.disp}}" points="{{a.f4.head}}" fill="{{a.f4.color}}"></polygon>
+          <circle display="{{a.f4.aroundDisp}}" cx="452" cy="{{a.f4.ky}}" r="4.6" fill="none" stroke="{{a.f4.color}}" stroke-width="1.4"></circle>
+
+          <circle display="{{hl.disp}}" cx="{{hl.x}}" cy="{{hl.y}}" r="15" fill="rgba(53,102,224,0.16)" stroke="#3566E0" stroke-width="2.5"></circle>
+        </svg>
+        <sc-if value="{{hl.show}}" hint-placeholder-val="{{ false }}">
+          <div aria-hidden="true" style="position: absolute; left: {{hl.tagX}}px; top: {{hl.tagY}}px; height: 18px; padding: 0 6px; border-radius: 9px; background: #3566E0; color: #FFFFFF; font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 600; line-height: 18px; pointer-events: none; white-space: nowrap">{{hl.tag}}</div>
+        </sc-if>
+
+        <!-- texts -->
+        <div style="position: absolute; left: 500px; top: 92px; display: {{a.c1.box}}; padding: 5px 9px; background: #FFFFFF; border: {{a.c1.border}}; border-radius: 2px; color: {{a.c1.color}}; font-size: {{a.c1.size}}px; line-height: 1.35; font-weight: 500; white-space: nowrap; pointer-events: none">Position du trou à confirmer</div>
+        <div style="position: absolute; left: 200px; top: 104px; display: {{a.c2.box}}; padding: 5px 9px; background: #FFFFFF; border: {{a.c2.border}}; border-radius: 2px; color: {{a.c2.color}}; font-size: {{a.c2.size}}px; line-height: 1.35; font-weight: 500; white-space: nowrap; pointer-events: none">Chanfrein 1×45° manquant ?</div>
+
+        <!-- GD&T frame: one or two lines -->
+        <div style="position: absolute; left: 486px; top: 404px; display: {{a.f4.box}}; color: {{a.f4.color}}; transform: scale({{gf.k}}); transform-origin: 0 0; pointer-events: none">
+          <div style="height: 18px; font-size: 12px; line-height: 16px; white-space: nowrap">{{gf.above}}</div>
+          <sc-for list="{{gf.rows}}" as="row" hint-placeholder-count="1">
+            <div style="display: flex; width: fit-content; height: 26px; box-sizing: border-box; margin-top: {{row.mt}}; border: 1.5px solid {{a.f4.color}}; background: #FFFFFF; font-variant-numeric: tabular-nums">
+              <div style="width: 30px; display: flex; align-items: center; justify-content: center">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{row.symD}}"></path></svg>
+              </div>
+              <div style="width: 96px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 3px; border-left: 1.5px solid {{a.f4.color}}; font-size: 13px; white-space: nowrap">
+                <span>{{row.tolText}}</span>
+                <sc-for list="{{row.mods}}" as="m" hint-placeholder-count="1">
+                  <sc-if value="{{m.circ}}" hint-placeholder-val="{{ true }}"><span style="display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; box-sizing: border-box; border: 1.2px solid {{a.f4.color}}; border-radius: 50%; font-size: 9.5px; font-weight: 600">{{m.t}}</span></sc-if>
+                  <sc-if value="{{m.plain}}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; font-weight: 600">{{m.t}}</span></sc-if>
+                </sc-for>
+              </div>
+              <sc-for list="{{row.cells}}" as="c" hint-placeholder-count="3">
+                <div style="width: 34px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 2px; border-left: 1.5px solid {{a.f4.color}}; font-size: 12.5px; white-space: nowrap">
+                  <span>{{c.t}}</span>
+                  <sc-if value="{{c.hasM}}" hint-placeholder-val="{{ false }}"><span style="display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; box-sizing: border-box; border: 1.1px solid {{a.f4.color}}; border-radius: 50%; font-size: 8.5px; font-weight: 600">{{c.m}}</span></sc-if>
+                </div>
+              </sc-for>
+            </div>
+          </sc-for>
+        </div>
+
+        <!-- numbers: only while the list is open -->
+        <sc-for list="{{bubbles}}" as="bb" hint-placeholder-count="0">
+          <div aria-hidden="true" style="position: absolute; left: {{bb.x}}px; top: {{bb.y}}px; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; font-weight: 600; color: #FFFFFF; background: {{bb.bg}}; box-shadow: 0 0 0 2px #FFFFFF; pointer-events: none">{{bb.n}}</div>
+        </sc-for>
+
+        <!-- hit areas -->
+        <sc-for list="{{hits}}" as="h" hint-placeholder-count="6">
+          <button type="button" aria-label="{{h.aria}}" title="{{h.tip}}" onClick="{{h.pick}}" style="position: absolute; left: {{h.x}}px; top: {{h.y}}px; width: {{h.w}}px; height: {{h.h}}px; border: 0; padding: 0; background: transparent; cursor: pointer; z-index: 4; pointer-events: {{hitPE}}"></button>
+        </sc-for>
+
+        <!-- selection -->
+        <sc-if value="{{selBox.show}}" hint-placeholder-val="{{ false }}">
+          <div aria-hidden="true" style="position: absolute; left: {{selBox.x}}px; top: {{selBox.y}}px; width: {{selBox.w}}px; height: {{selBox.h}}px; box-sizing: border-box; border: 1.5px solid {{T.accent}}; border-radius: 3px; pointer-events: none"></div>
+        </sc-if>
+        <sc-for list="{{handles}}" as="hd" hint-placeholder-count="0">
+          <div aria-hidden="true" style="position: absolute; left: {{hd.x}}px; top: {{hd.y}}px; width: 9px; height: 9px; margin: -5px 0 0 -5px; box-sizing: border-box; background: #FFFFFF; border: 1.5px solid {{T.accent}}; border-radius: {{hd.r}}; pointer-events: none"></div>
+        </sc-for>
+        <sc-for list="{{endTags}}" as="et" hint-placeholder-count="0">
+          <div aria-hidden="true" style="position: absolute; left: {{et.x}}px; top: {{et.y}}px; width: 15px; height: 15px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 600; background: {{et.bg}}; color: {{et.fg}}; pointer-events: none">{{et.t}}</div>
+        </sc-for>
+        <!-- selected image: drag to move, corners resize with the proportions kept -->
+        <sc-if value="{{ie.show}}" hint-placeholder-val="{{ false }}">
+          <div role="button" aria-label="Move the image: drag" title="Drag to move" onPointerDown="{{ie.down}}" onPointerMove="{{ie.move}}" onPointerUp="{{ie.up}}" style="position: absolute; left: {{ie.x}}px; top: {{ie.y}}px; width: {{ie.w}}px; height: {{ie.h}}px; box-sizing: border-box; border: 1.5px solid {{T.accent}}; cursor: move; z-index: 7; touch-action: none"></div>
+          <sc-for list="{{ie.corners}}" as="cn" hint-placeholder-count="4">
+            <div role="button" aria-label="{{cn.aria}}" title="Resize (proportions kept)" onPointerDown="{{cn.down}}" onPointerMove="{{ie.move}}" onPointerUp="{{ie.up}}" style="position: absolute; left: {{cn.x}}px; top: {{cn.y}}px; width: 11px; height: 11px; margin: -6px 0 0 -6px; box-sizing: border-box; background: #FFFFFF; border: 1.5px solid {{T.accent}}; border-radius: 2px; cursor: {{cn.cursor}}; z-index: 8; touch-action: none"></div>
+          </sc-for>
+        </sc-if>
+        <sc-if value="{{cellBox.show}}" hint-placeholder-val="{{ false }}">
+          <div aria-hidden="true" style="position: absolute; left: {{cellBox.x}}px; top: {{cellBox.y}}px; width: {{cellBox.w}}px; height: {{cellBox.h}}px; box-sizing: border-box; border: 2px solid {{T.accent}}; border-radius: 2px; background: rgba(53,102,224,0.08); pointer-events: none; z-index: 5"></div>
+        </sc-if>
+        <sc-for list="{{addDatums}}" as="ad" hint-placeholder-count="0">
+          <button type="button" aria-label="{{ad.aria}}" title="Add a datum" onClick="{{ad.pick}}" style="position: absolute; left: {{ad.x}}px; top: {{ad.y}}px; width: 20px; height: 20px; padding: 0; border: 1.5px dashed {{T.accent}}; border-radius: 4px; background: #FFFFFF; color: {{T.accent}}; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 6">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+          </button>
+        </sc-for>
+      </div>
+
+      <!-- GD&T cell editor -->
+      <sc-if value="{{pk.show}}" hint-placeholder-val="{{ false }}">
+        <div role="dialog" aria-label="{{pk.title}}" style="position: absolute; left: {{pk.x}}px; top: {{pk.y}}px; width: {{pk.w}}px; z-index: 35; background: {{T.pill}}; border: 1px solid {{T.pillBorder}}; border-radius: 12px; box-shadow: {{T.shadow}}; color: {{T.text}}">
+          <div aria-hidden="true" style="position: absolute; left: {{pk.arrowX}}px; top: -7px; width: 12px; height: 12px; background: {{T.pill}}; border-left: 1px solid {{T.pillBorder}}; border-top: 1px solid {{T.pillBorder}}; transform: rotate(45deg)"></div>
+          <div style="padding: 12px 14px 4px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: {{T.text2}}; display: flex; justify-content: space-between"><span>{{pk.title}}</span><span style="text-transform: none; letter-spacing: 0; font-weight: 500">{{pk.sub}}</span></div>
+
+          <sc-if value="{{pk.isSym}}" hint-placeholder-val="{{ true }}">
+            <div style="padding: 4px 14px 2px">
+              <sc-for list="{{pk.families}}" as="fam" hint-placeholder-count="5">
+                <div style="display: flex; align-items: center; gap: 4px; margin-bottom: 4px">
+                  <span style="width: 82px; font-size: 12px; color: {{T.text2}}">{{fam.name}}</span>
+                  <sc-for list="{{fam.items}}" as="sy" hint-placeholder-count="3">
+                    <button type="button" aria-label="{{sy.label}}" title="{{sy.label}}" aria-pressed="{{sy.on}}" onClick="{{sy.pick}}" style="width: 34px; height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; background: {{sy.bg}}; color: {{sy.fg}}; border: {{sy.border}}">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{sy.d}}"></path></svg>
+                    </button>
+                  </sc-for>
+                </div>
+              </sc-for>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{pk.isTol}}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; align-items: center; gap: 6px; padding: 6px 14px 0">
+              <button type="button" aria-label="Diameter zone" title="Diameter zone" aria-pressed="{{pk.dia.on}}" onClick="{{pk.toggleDia}}" style="width: 34px; height: 34px; border-radius: 8px; font: inherit; font-size: 16px; cursor: pointer; background: {{pk.dia.bg}}; color: {{pk.dia.fg}}; border: {{pk.dia.border}}">Ø</button>
+              <input aria-label="Tolerance value" value="{{pk.val}}" onChange="{{pk.onVal}}" onKeyDown="{{pk.onKey}}" inputmode="decimal" style="width: 86px; height: 34px; box-sizing: border-box; padding: 0 10px; border: 1px solid {{T.inputBorder}}; border-radius: 8px; background: {{T.input}}; color: {{T.text}}; font-family: 'IBM Plex Mono', monospace; font-size: 14px">
+            </div>
+            <div style="padding: 10px 14px 0; font-size: 12px; color: {{T.text2}}">Modifiers</div>
+            <div style="display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; padding: 6px 14px 0">
+              <sc-for list="{{pk.mods}}" as="m" hint-placeholder-count="8">
+                <button type="button" aria-label="{{m.label}}" title="{{m.label}}" aria-pressed="{{m.on}}" onClick="{{m.pick}}" style="height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; background: {{m.bg}}; color: {{m.fg}}; border: {{m.border}}">
+                  <sc-if value="{{m.circ}}" hint-placeholder-val="{{ true }}"><span style="display: inline-flex; align-items: center; justify-content: center; width: 19px; height: 19px; box-sizing: border-box; border: 1.4px solid currentColor; border-radius: 50%; font-size: 11px; font-weight: 600">{{m.t}}</span></sc-if>
+                  <sc-if value="{{m.plain}}" hint-placeholder-val="{{ false }}"><span style="font-size: 11.5px; font-weight: 600">{{m.t}}</span></sc-if>
+                </button>
+              </sc-for>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{pk.isDatum}}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; align-items: center; gap: 6px; padding: 6px 14px 0">
+              <input aria-label="Datum, e.g. A or A-B" value="{{pk.datumVal}}" onChange="{{pk.onDatum}}" onKeyDown="{{pk.onKey}}" maxlength="5" placeholder="A or A-B" style="width: 92px; height: 34px; box-sizing: border-box; text-align: center; border: 1px solid {{T.inputBorder}}; border-radius: 8px; background: {{T.input}}; color: {{T.text}}; font-family: 'IBM Plex Mono', monospace; font-size: 15px; text-transform: uppercase">
+              <sc-for list="{{pk.dmods}}" as="m" hint-placeholder-count="2">
+                <button type="button" aria-label="{{m.label}}" title="{{m.label}}" aria-pressed="{{m.on}}" onClick="{{m.pick}}" style="width: 34px; height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; background: {{m.bg}}; color: {{m.fg}}; border: {{m.border}}">
+                  <span style="display: inline-flex; align-items: center; justify-content: center; width: 19px; height: 19px; box-sizing: border-box; border: 1.4px solid currentColor; border-radius: 50%; font-size: 11px; font-weight: 600">{{m.t}}</span>
+                </button>
+              </sc-for>
+              <button type="button" onClick="{{pk.removeDatum}}" style="height: 34px; margin-left: auto; padding: 0 10px; border: 1px solid {{T.pillBorder}}; border-radius: 8px; background: transparent; color: {{T.text}}; font: inherit; font-size: 12.5px; cursor: pointer">Remove</button>
+            </div>
+            <div style="padding: 8px 14px 0; font-size: 12px; color: {{T.text3}}">A hyphen makes a common datum: A-B</div>
+          </sc-if>
+
+          <sc-if value="{{pk.isAbove}}" hint-placeholder-val="{{ false }}">
+            <div style="padding: 6px 14px 0">
+              <input aria-label="Note above the frame" value="{{pk.above}}" onChange="{{pk.onAbove}}" onKeyDown="{{pk.onKey}}" placeholder="e.g. 4× or 2× Ø8" style="width: 100%; height: 34px; box-sizing: border-box; padding: 0 10px; border: 1px solid {{T.inputBorder}}; border-radius: 8px; background: {{T.input}}; color: {{T.text}}; font: inherit; font-size: 14px">
+            </div>
+          </sc-if>
+
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 12px; padding: 8px 10px 8px 14px; border-top: 1px solid {{T.sep}}">
+            <span style="font-size: 12px; color: {{T.text3}}">Tab: next cell · Esc: close</span>
+            <div style="display: flex; gap: 4px">
+              <button type="button" onClick="{{pk.next}}" title="Next cell (Tab)" style="height: 28px; padding: 0 10px; border: 1px solid {{T.pillBorder}}; border-radius: 7px; background: transparent; color: {{T.text}}; font: inherit; font-size: 12.5px; cursor: pointer">Next ›</button>
+              <button type="button" onClick="{{pk.close}}" style="height: 28px; padding: 0 12px; border: 0; border-radius: 7px; background: {{T.accent}}; color: #FFFFFF; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer">Done</button>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- contextual bar -->
+      <sc-if value="{{bar.show}}" hint-placeholder-val="{{ true }}">
+        <div role="toolbar" aria-label="Properties" style="position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: {{bar.z}}; display: flex; align-items: center; gap: 4px; height: 42px; padding: 0 6px; background: {{T.pill}}; border: 1px solid {{T.pillBorder}}; border-radius: 11px; box-shadow: {{T.shadow}}; white-space: nowrap">
+          <span style="font-size: 13px; font-weight: 600; padding: 0 8px">{{bar.label}}</span>
+          <sc-if value="{{bar.showColors}}" hint-placeholder-val="{{ true }}">
+            <span style="width: 1px; height: 22px; background: {{T.sep}}; margin: 0 4px"></span>
+            <div role="group" aria-label="Colour" style="position: relative; display: flex; align-items: center">
+              <sc-for list="{{bar.colors}}" as="c" hint-placeholder-count="5">
+                <button type="button" aria-label="{{c.label}}" title="{{c.label}}" aria-pressed="{{c.on}}" onClick="{{c.pick}}" style="width: 20px; height: 20px; margin: 0 3px; border: 0; padding: 0; border-radius: 50%; cursor: pointer; background: {{c.hex}}; box-shadow: {{c.ring}}"></button>
+              </sc-for>
+              <button type="button" aria-label="More colours" title="Any colour (colour picker)" aria-expanded="{{cp.open}}" onClick="{{cp.toggle}}" style="width: 22px; height: 22px; margin: 0 3px 0 4px; border: 0; padding: 0; border-radius: 50%; cursor: pointer; background: conic-gradient(#E03131, #F2C94C, #2F9E44, #22B8CF, #1971C2, #9C36B5, #E03131); box-shadow: {{cp.ring}}; display: flex; align-items: center; justify-content: center">
+                <span style="width: 12px; height: 12px; border-radius: 50%; background: {{T.pill}}; display: flex; align-items: center; justify-content: center; color: {{T.text}}">
+                  <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+                </span>
+              </button>
+              <sc-if value="{{cp.open}}" hint-placeholder-val="{{ false }}">
+                <div role="dialog" aria-label="Colour picker" style="position: absolute; left: -4px; top: 40px; width: 240px; padding: 12px; box-sizing: border-box; background: {{T.pill}}; border: 1px solid {{T.pillBorder}}; border-radius: 12px; box-shadow: {{T.shadow}}; white-space: normal">
+                  <button type="button" aria-label="Saturation and brightness: click or drag" onPointerDown="{{cp.svDown}}" onPointerMove="{{cp.svMove}}" onPointerUp="{{cp.svUp}}" style="position: relative; display: block; width: 216px; height: 136px; padding: 0; border: 0; border-radius: 8px; overflow: hidden; cursor: crosshair; background: {{cp.hueHex}}">
+                    <span style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: linear-gradient(to right, #FFFFFF, rgba(255,255,255,0))"></span>
+                    <span style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: linear-gradient(to top, #000000, rgba(0,0,0,0))"></span>
+                    <span style="position: absolute; left: {{cp.svX}}px; top: {{cp.svY}}px; width: 14px; height: 14px; margin: -7px 0 0 -7px; box-sizing: border-box; border: 2px solid #FFFFFF; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,0.35), 0 1px 3px rgba(0,0,0,0.4); background: {{cp.hex}}"></span>
+                  </button>
+                  <button type="button" aria-label="Hue: click or drag" onPointerDown="{{cp.hueDown}}" onPointerMove="{{cp.hueMove}}" onPointerUp="{{cp.hueUp}}" style="position: relative; display: block; width: 216px; height: 14px; margin-top: 10px; padding: 0; border: 0; border-radius: 7px; cursor: pointer; background: linear-gradient(to right, #FF0000, #FFFF00, #00FF00, #00FFFF, #0000FF, #FF00FF, #FF0000)">
+                    <span style="position: absolute; left: {{cp.hueX}}px; top: -2px; width: 6px; height: 18px; margin-left: -3px; box-sizing: border-box; border: 2px solid #FFFFFF; border-radius: 3px; box-shadow: 0 0 0 1px rgba(0,0,0,0.35)"></span>
+                  </button>
+                  <div style="display: flex; align-items: center; gap: 8px; margin-top: 12px">
+                    <span aria-hidden="true" style="width: 30px; height: 30px; flex: none; border-radius: 7px; background: {{cp.hex}}; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.15)"></span>
+                    <input aria-label="Colour code" value="{{cp.hexText}}" onChange="{{cp.onHex}}" onKeyDown="{{cp.onHexKey}}" maxlength="7" style="width: 100px; height: 30px; box-sizing: border-box; padding: 0 8px; border: 1px solid {{T.inputBorder}}; border-radius: 7px; background: {{T.input}}; color: {{T.text}}; font-family: 'IBM Plex Mono', monospace; font-size: 13px; text-transform: uppercase">
+                    <button type="button" aria-label="Pick a colour on the drawing" title="Pick a colour on the drawing" style="width: 30px; height: 30px; margin-left: auto; border: 1px solid {{T.pillBorder}}; border-radius: 7px; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; color: {{T.icon}}">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5l4 4M17 3.5a2.1 2.1 0 0 1 3 3l-2 2-3-3zM15 7.5L6 16.5l-1 3.5 3.5-1 9-9"></path></svg>
+                    </button>
+                  </div>
+                  <sc-if value="{{cp.hasRecent}}" hint-placeholder-val="{{ false }}">
+                    <div style="margin-top: 12px; font-size: 11.5px; color: {{T.text2}}">Recent</div>
+                    <div style="display: flex; gap: 6px; margin-top: 6px">
+                      <sc-for list="{{cp.recent}}" as="rc" hint-placeholder-count="2">
+                        <button type="button" aria-label="{{rc.hex}}" title="{{rc.hex}}" onClick="{{rc.pick}}" style="width: 22px; height: 22px; border: 0; padding: 0; border-radius: 50%; cursor: pointer; background: {{rc.hex}}; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.15)"></button>
+                      </sc-for>
+                    </div>
+                  </sc-if>
+                </div>
+              </sc-if>
+            </div>
+          </sc-if>
+          <sc-for list="{{bar.ctls}}" as="sg" hint-placeholder-count="2">
+            <span style="width: 1px; height: 22px; background: {{T.sep}}; margin: 0 4px"></span>
+            <sc-if value="{{sg.isNum}}" hint-placeholder-val="{{ true }}">
+              <div role="group" aria-label="{{sg.aria}}" title="{{sg.tip}}" style="display: flex; align-items: center; gap: 6px; padding-left: 2px">
+                <span style="font-size: 11.5px; color: {{T.text2}}">{{sg.label}}</span>
+                <div style="display: flex; align-items: center; height: 30px; box-sizing: border-box; border: 1px solid {{T.inputBorder}}; border-radius: 7px; background: {{T.input}}; overflow: hidden">
+                  <input aria-label="{{sg.aria}}" value="{{sg.text}}" onChange="{{sg.onChange}}" onKeyDown="{{sg.onKey}}" onBlur="{{sg.onBlur}}" inputmode="decimal" style="width: {{sg.w}}px; height: 28px; box-sizing: border-box; padding: 0 2px 0 8px; border: 0; outline: none; background: transparent; color: {{T.text}}; font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; text-align: right">
+                  <span style="padding: 0 6px 0 3px; font-size: 11.5px; color: {{T.text2}}">{{sg.unit}}</span>
+                  <div style="display: flex; flex-direction: column; border-left: 1px solid {{T.inputBorder}}">
+                    <button type="button" aria-label="{{sg.upLabel}}" title="{{sg.upLabel}} (↑)" onClick="{{sg.up}}" style="width: 20px; height: 14px; border: 0; padding: 0; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; color: {{T.icon}}">
+                      <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"></path></svg>
+                    </button>
+                    <button type="button" aria-label="{{sg.downLabel}}" title="{{sg.downLabel}} (↓)" onClick="{{sg.down}}" style="width: 20px; height: 14px; border: 0; border-top: 1px solid {{T.inputBorder}}; padding: 0; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; color: {{T.icon}}">
+                      <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </sc-if>
+            <sc-if value="{{sg.isSeg}}" hint-placeholder-val="{{ false }}">
+              <div role="group" aria-label="{{sg.aria}}" title="{{sg.aria}}" onMouseEnter="{{sg.enter}}" onMouseLeave="{{sg.leave}}" style="display: flex; align-items: center; gap: 2px; padding: 2px; border-radius: 8px; background: {{sg.bg}}; box-shadow: {{sg.ring}}">
+                <sc-if value="{{sg.hasTag}}" hint-placeholder-val="{{ false }}"><span style="width: 20px; text-align: center; font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 600; color: {{sg.tagFg}}">{{sg.tag}}</span></sc-if>
+                <sc-for list="{{sg.options}}" as="o" hint-placeholder-count="3">
+                  <button type="button" aria-label="{{o.aria}}" title="{{o.aria}}" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="height: 28px; min-width: 30px; padding: 0 6px; border: 0; border-radius: 6px; display: flex; align-items: center; justify-content: center; font: inherit; font-size: 11.5px; font-weight: 600; letter-spacing: .02em; cursor: pointer; background: {{o.bg}}; color: {{o.fg}}; box-shadow: {{o.shadow}}">
+                    <sc-if value="{{o.hasIcon}}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="{{o.cap}}" stroke-linejoin="round" aria-hidden="true"><path d="{{o.d}}" stroke-width="{{o.sw}}" fill="{{o.fill}}"></path></svg></sc-if>
+                    <sc-if value="{{o.hasText}}" hint-placeholder-val="{{ false }}"><span>{{o.t}}</span></sc-if>
+                  </button>
+                </sc-for>
+              </div>
+              <sc-if value="{{sg.hasSwap}}" hint-placeholder-val="{{ false }}">
+                <button type="button" aria-label="Swap the two ends" title="Swap the two ends" onClick="{{sg.swap}}" style="width: 30px; height: 30px; border: 0; border-radius: 7px; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; color: {{T.icon}}">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"></path></svg>
+                </button>
+              </sc-if>
+            </sc-if>
+          </sc-for>
+          <sc-if value="{{bar.showHint}}" hint-placeholder-val="{{ false }}">
+            <span style="width: 1px; height: 22px; background: {{T.sep}}; margin: 0 4px"></span>
+            <span style="font-size: 12px; color: {{T.text2}}; padding: 0 8px 0 4px">{{bar.hint}}</span>
+          </sc-if>
+          <sc-if value="{{bar.showActions}}" hint-placeholder-val="{{ false }}">
+            <span style="width: 1px; height: 22px; background: {{T.sep}}; margin: 0 4px"></span>
+            <button type="button" aria-label="Duplicate" title="Duplicate (Ctrl+D)" style="width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; color: {{T.icon}}">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 9h10v10H9zM5 15V5h10"></path></svg>
+            </button>
+            <button type="button" aria-label="Delete" title="Delete (Del)" onClick="{{bar.remove}}" style="width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; color: {{T.icon}}">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"></path></svg>
+            </button>
+            <div style="position: relative">
+              <button type="button" aria-label="More" title="More" aria-expanded="{{bar.moreOpen}}" onClick="{{bar.toggleMore}}" style="width: 32px; height: 32px; border: 0; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: {{T.icon}}; background: {{bar.moreBg}}">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 12h.01M12 12h.01M18 12h.01"></path></svg>
+              </button>
+              <sc-if value="{{bar.moreOpen}}" hint-placeholder-val="{{ false }}">
+                <div role="menu" style="position: absolute; right: -6px; top: 40px; width: 220px; padding: 6px; background: {{T.pill}}; border: 1px solid {{T.pillBorder}}; border-radius: 11px; box-shadow: {{T.shadow}}">
+                  <sc-for list="{{moreItems}}" as="mi" hint-placeholder-count="4">
+                    <button type="button" role="menuitem" onClick="{{closeMenus}}" style="display: flex; justify-content: space-between; align-items: center; width: 100%; height: 32px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; font: inherit; font-size: 13px; color: {{T.text}}; cursor: pointer; text-align: left"><span>{{mi.label}}</span><span style="font-size: 11.5px; color: {{T.text3}}">{{mi.key}}</span></button>
+                  </sc-for>
+                </div>
+              </sc-if>
+            </div>
+          </sc-if>
+        </div>
+      </sc-if>
+
+      <!-- one bar for folios and view -->
+      <div style="position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 2px; height: 38px; padding: 0 4px; background: {{T.pill}}; border: 1px solid {{T.pillBorder}}; border-radius: 11px; box-shadow: {{T.shadow}}; white-space: nowrap">
+        <button type="button" aria-label="Previous folio" title="Previous folio (PgUp)" onClick="{{nav.prev}}" style="width: 30px; height: 30px; border: 0; border-radius: 7px; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; color: {{T.icon}}">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"></path></svg>
+        </button>
+        <button type="button" title="All folios (F3)" onClick="{{nav.overview}}" style="height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: {{T.text}}; font: inherit; font-size: 13px; cursor: pointer">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>
+          <span>Folio <span style="font-family: 'IBM Plex Mono', monospace; font-weight: 600">{{doc.page}}</span> <span style="color: {{T.text2}}">/ {{doc.pages}}</span></span>
+        </button>
+        <button type="button" aria-label="Next folio" title="Next folio (PgDn)" onClick="{{nav.next}}" style="width: 30px; height: 30px; border: 0; border-radius: 7px; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; color: {{T.icon}}">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 6l6 6-6 6"></path></svg>
+        </button>
+        <span style="width: 1px; height: 22px; background: {{T.sep}}; margin: 0 4px"></span>
+        <button type="button" aria-label="Zoom out" title="Zoom out (Ctrl+− or wheel)" onClick="{{v.zoomOut}}" style="width: 30px; height: 30px; border: 0; border-radius: 7px; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; color: {{T.icon}}">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"></path></svg>
+        </button>
+        <span style="min-width: 48px; text-align: center; font-family: 'IBM Plex Mono', monospace; font-size: 12px">{{v.label}}</span>
+        <button type="button" aria-label="Zoom in" title="Zoom in (Ctrl++ or wheel)" onClick="{{v.zoomIn}}" style="width: 30px; height: 30px; border: 0; border-radius: 7px; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; color: {{T.icon}}">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"></path></svg>
+        </button>
+        <button type="button" title="Fit the folio (Ctrl+0)" aria-pressed="{{v.fitOn}}" onClick="{{v.fit}}" style="height: 28px; padding: 0 10px; margin-left: 2px; border: 0; border-radius: 7px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; background: {{v.fitBg}}; color: {{v.fitFg}}">Fit</button>
+      </div>
+
+      <sc-if value="{{mm.show}}" hint-placeholder-val="{{ false }}">
+        <div aria-label="Mini-map" title="Where you are on the folio" style="position: absolute; right: 14px; bottom: 14px; z-index: 20; padding: 5px; background: {{T.pill}}; border: 1px solid {{T.pillBorder}}; border-radius: 10px; box-shadow: {{T.shadow}}">
+          <div style="position: relative; width: 160px; height: 113px; background: #FFFFFF; border-radius: 3px; overflow: hidden">
+            <svg width="160" height="113" viewBox="0 0 99 70" aria-hidden="true" style="position: absolute; left: 0; top: 0"><path d="{{mm.d}}" fill="none" stroke="#8A8A85" stroke-width="0.6"></path></svg>
+            <div style="position: absolute; left: {{mm.x}}px; top: {{mm.y}}px; width: {{mm.w}}px; height: {{mm.h}}px; box-sizing: border-box; border: 1.5px solid {{T.accent}}; background: rgba(53,102,224,0.12); border-radius: 2px"></div>
+          </div>
+        </div>
+      </sc-if>
+    </sc-if>
+
+    <!-- all folios -->
+    <sc-if value="{{overview.show}}" hint-placeholder-val="{{ false }}">
+      <div style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow-y: auto; box-sizing: border-box; padding: 26px 36px 36px; background-color: {{T.canvas}}">
+        <div style="display: flex; align-items: center; justify-content: space-between">
+          <div style="display: flex; align-items: baseline; gap: 12px">
+            <span style="font-size: 18px; font-weight: 600">All folios</span>
+            <span style="font-size: 13px; color: {{T.text2}}">{{doc.pages}} folios · {{annCount}} annotations</span>
+          </div>
+          <button type="button" onClick="{{overview.close}}" style="height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid {{T.pillBorder}}; border-radius: 8px; background: {{T.pill}}; color: {{T.text}}; font: inherit; font-size: 13px; cursor: pointer">Back to folio {{doc.page}} <span style="font-size: 11.5px; color: {{T.text3}}">Esc</span></button>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 22px; margin-top: 22px">
+          <sc-for list="{{overview.pages}}" as="p" hint-placeholder-count="10">
+            <button type="button" aria-label="{{p.aria}}" onClick="{{p.pick}}" style="border: 0; padding: 0; background: transparent; text-align: left; cursor: pointer; font: inherit; color: {{T.text}}">
+              <svg viewBox="0 0 99 70" aria-hidden="true" style="display: block; width: 100%; height: auto; border-radius: 4px; box-shadow: {{p.ring}}"><rect x="0" y="0" width="99" height="70" fill="#FFFFFF"></rect><path d="{{p.d}}" fill="none" stroke="#7D7D78" stroke-width="0.5"></path></svg>
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 8px">
+                <span style="font-size: 13px; font-weight: {{p.weight}}; color: {{p.numColor}}">Folio {{p.n}}</span>
+                <sc-if value="{{p.hasAnn}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: {{T.text2}}">{{p.annLabel}}</span></sc-if>
+              </div>
+            </button>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- new tab -->
+    <sc-if value="{{noDoc}}" hint-placeholder-val="{{ false }}">
+      <div style="width: 640px">
+        <div style="font-size: 24px; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 18px">Open a drawing</div>
+        <div style="height: 150px; box-sizing: border-box; border: 1.5px dashed {{T.inputBorder}}; border-radius: 14px; background: {{T.card}}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px">
+          <div style="font-size: 14.5px; font-weight: 500">Drop one or more PDFs anywhere in this window</div>
+          <div style="display: flex; align-items: center; gap: 10px">
+            <button type="button" onClick="{{openFirstRecent}}" style="height: 34px; padding: 0 16px; border: 0; border-radius: 8px; background: {{T.accent}}; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer">Open file…</button>
+            <span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: {{T.text3}}">Ctrl+O</span>
+          </div>
+        </div>
+        <div style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: {{T.text2}}; margin: 28px 0 8px">Recent</div>
+        <div style="border: 1px solid {{T.pillBorder}}; border-radius: 12px; overflow: hidden; background: {{T.card}}">
+          <sc-for list="{{recent}}" as="r" hint-placeholder-count="4">
+            <button type="button" aria-label="{{r.aria}}" onClick="{{r.open}}" style="display: flex; align-items: center; gap: 14px; width: 100%; height: 62px; padding: 0 14px; border: 0; border-top: {{r.border}}; background: transparent; color: {{T.text}}; font: inherit; text-align: left; cursor: pointer">
+              <svg width="60" height="42" viewBox="0 0 99 70" aria-hidden="true" style="flex: none; border-radius: 3px"><rect x="0" y="0" width="99" height="70" fill="#FFFFFF"></rect><path d="{{r.d}}" fill="none" stroke="#7D7D78" stroke-width="0.9"></path></svg>
+              <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+                <span style="font-size: 13.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.name}}</span>
+                <span style="font-size: 12px; color: {{T.text2}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.folder}}</span>
+              </span>
+              <span style="flex: none; width: 150px; font-size: 12px; color: {{T.text2}}">{{r.meta}}</span>
+              <span style="flex: none; width: 84px; text-align: right; font-size: 12px; color: {{T.text2}}">{{r.when}}</span>
+            </button>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+  </main>
+
+  <!-- annotation list: closed by default -->
+  <sc-if value="{{panelOpen}}" hint-placeholder-val="{{ false }}">
+    <aside aria-label="Annotations" style="width: 300px; flex: none; display: flex; flex-direction: column; background: {{T.panel}}; border-left: 1px solid {{T.border}}; min-height: 0">
+      <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 10px 4px 16px">
+        <span style="font-size: 14px; font-weight: 600">Annotations <span style="font-family: 'IBM Plex Mono', monospace; font-weight: 500; color: {{T.text2}}">{{annCount}}</span></span>
+        <button type="button" aria-label="Close the list" title="Close (F4)" onClick="{{togglePanel}}" style="width: 28px; height: 28px; border: 0; border-radius: 7px; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; color: {{T.text2}}">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+        </button>
+      </div>
+      <div style="padding: 0 16px 6px; font-size: 12px; color: {{T.text3}}">Click one to go to it. The numbers show on the drawing while this list is open.</div>
+      <div style="flex: 1; overflow-y: auto; padding: 0 8px 12px">
+        <sc-for list="{{groups}}" as="grp" hint-placeholder-count="2">
+          <div style="display: flex; justify-content: space-between; padding: 12px 8px 4px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: {{T.text2}}"><span>Folio {{grp.page}}</span><span style="font-family: 'IBM Plex Mono', monospace">{{grp.count}}</span></div>
+          <sc-for list="{{grp.items}}" as="it" hint-placeholder-count="3">
+            <button type="button" onClick="{{it.pick}}" style="width: 100%; display: flex; align-items: flex-start; gap: 10px; padding: 9px 8px; border: 0; border-radius: 9px; background: {{it.bg}}; color: {{T.text}}; font: inherit; text-align: left; cursor: pointer">
+              <span style="flex: none; width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; font-weight: 600; color: #FFFFFF; background: {{it.color}}">{{it.n}}</span>
+              <span style="display: flex; flex-direction: column; gap: 3px; min-width: 0">
+                <span style="font-size: 13px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{it.text}}</span>
+                <span style="display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: {{T.text2}}"><span style="font-family: 'IBM Plex Mono', monospace; font-weight: 600; color: {{T.text}}">{{it.zone}}</span><span>{{it.kind}}</span></span>
+              </span>
+            </button>
+          </sc-for>
+        </sc-for>
+      </div>
+    </aside>
+  </sc-if>
+</div>
+
+<!-- menus and the command palette -->
+<sc-if value="{{anyOverlay}}" hint-placeholder-val="{{ false }}">
+  <button type="button" aria-label="Close" onClick="{{closeMenus}}" onContextMenu="{{overlayContext}}" style="position: absolute; left: 0; top: 0; width: 1440px; height: 900px; z-index: 40; border: 0; padding: 0; background: {{overlayBg}}; cursor: default"></button>
+</sc-if>
+<sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}">
+  <div role="menu" aria-label="Menu" style="position: absolute; left: 9px; top: 42px; z-index: 60; width: 280px; padding: 6px; background: {{T.pill}}; border: 1px solid {{T.pillBorder}}; border-radius: 12px; box-shadow: {{T.shadow}}">
+    <sc-for list="{{menuItems}}" as="mi" hint-placeholder-count="8">
+      <sc-if value="{{mi.sep}}" hint-placeholder-val="{{ false }}"><div style="height: 1px; background: {{T.sep}}; margin: 5px 6px"></div></sc-if>
+      <button type="button" role="menuitem" onClick="{{mi.run}}" style="display: flex; justify-content: space-between; align-items: center; width: 100%; height: 34px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; font: inherit; font-size: 13px; color: {{T.text}}; cursor: pointer; text-align: left"><span>{{mi.label}}</span><span style="font-size: 11.5px; color: {{T.text3}}">{{mi.key}}</span></button>
+    </sc-for>
+  </div>
+</sc-if>
+<sc-if value="{{pal.show}}" hint-placeholder-val="{{ false }}">
+  <div role="dialog" aria-label="Commands" style="position: absolute; left: 50%; top: 72px; transform: translateX(-50%); z-index: 60; width: 580px; background: {{T.pill}}; border: 1px solid {{T.pillBorder}}; border-radius: 14px; box-shadow: {{T.shadow}}; overflow: hidden">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 0 14px; height: 52px; border-bottom: 1px solid {{T.sep}}">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{T.text2}}" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 1 1 0 13a6.5 6.5 0 1 1 0-13zM15.5 15.5L20 20"></path></svg>
+      <input aria-label="Find a command" value="{{pal.query}}" onChange="{{pal.onQuery}}" onKeyDown="{{pal.onKey}}" placeholder="Find a command, a tool, a folio…" style="flex: 1; height: 40px; border: 0; outline: none; background: transparent; color: {{T.text}}; font: inherit; font-size: 15px">
+      <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: {{T.text3}}">Esc</span>
+    </div>
+    <div style="padding: 6px; max-height: 380px; overflow-y: auto">
+      <sc-for list="{{pal.items}}" as="ci" hint-placeholder-count="6">
+        <button type="button" onClick="{{ci.run}}" style="display: flex; align-items: center; justify-content: space-between; width: 100%; height: 38px; padding: 0 12px; border: 0; border-radius: 8px; background: {{ci.bg}}; color: {{T.text}}; font: inherit; font-size: 13.5px; text-align: left; cursor: pointer">
+          <span style="display: flex; align-items: center; gap: 10px"><span style="width: 64px; font-size: 11px; color: {{T.text3}}">{{ci.group}}</span><span>{{ci.label}}</span></span>
+          <span style="font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; color: {{T.text3}}">{{ci.key}}</span>
+        </button>
+      </sc-for>
+      <sc-if value="{{pal.none}}" hint-placeholder-val="{{ false }}"><div style="padding: 18px 12px; font-size: 13px; color: {{T.text2}}">No command matches.</div></sc-if>
+    </div>
+  </div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"scene":{"editor":"enum","options":["review","arrow","gdt","list","tabs","palette","color","image"],"default":"review","section":"Prototype"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark","section":"Prototype"},"$preview":{"width":1440,"height":900}}'>
+const THEMES = {
+  dark: {
+    chrome: '#17181A', panel: '#1B1C1F', border: '#2C2D31', canvas: '#232428', dots: 'rgba(255,255,255,0.05)',
+    text: '#ECECEA', text2: '#A9A9A5', text3: '#8E8E8A', icon: '#CDCDC9', iconOff: '#5E5E5B',
+    accent: '#3566E0', accentSoft: 'rgba(91,140,255,0.16)', accentFg: '#8DB0FF',
+    pill: '#1F2023', pillBorder: '#36373C', seg: '#2A2B2F', segOn: '#3C3D42', segOnShadow: 'none',
+    input: '#141517', inputBorder: '#3E3F44', shadow: '0 10px 30px rgba(0,0,0,0.45)', rowSel: 'rgba(91,140,255,0.14)',
+    sep: '#36373C', card: '#1F2023', tabOn: '#232428', tabBorder: '1px solid #2C2D31',
+    sheetShadow: '0 2px 6px rgba(0,0,0,0.5), 0 18px 48px rgba(0,0,0,0.35)', saveOff: '#2A2B2F', saveOffFg: '#A9A9A5',
+    btnOn: { bg: 'rgba(91,140,255,0.18)', fg: '#A9C2FF', border: '1px solid rgba(141,176,255,0.55)' },
+    btnOff: { bg: '#24252A', fg: '#ECECEA', border: '1px solid #36373C' },
+    ringOff: 'inset 0 0 0 1px rgba(255,255,255,0.18)', ringGap: '#1F2023', scrim: 'rgba(0,0,0,0.35)'
+  },
+  light: {
+    chrome: '#FFFFFF', panel: '#FBFBFA', border: '#E3E3E0', canvas: '#E9E9E6', dots: 'rgba(0,0,0,0.06)',
+    text: '#1C1C1B', text2: '#5F5F5A', text3: '#6E6E68', icon: '#3C3C39', iconOff: '#B4B4AE',
+    accent: '#3451D1', accentSoft: '#E8ECFD', accentFg: '#3451D1',
+    pill: '#FFFFFF', pillBorder: '#E3E3E0', seg: '#F1F1EE', segOn: '#FFFFFF', segOnShadow: '0 1px 2px rgba(20,20,20,0.14)',
+    input: '#FFFFFF', inputBorder: '#CFCFCA', shadow: '0 8px 24px rgba(20,20,20,0.12)', rowSel: '#EEF0FB',
+    sep: '#E3E3E0', card: '#FFFFFF', tabOn: '#E9E9E6', tabBorder: '1px solid #E3E3E0',
+    sheetShadow: '0 1px 3px rgba(20,20,20,0.12), 0 10px 28px rgba(20,20,20,0.07)', saveOff: '#F1F1EE', saveOffFg: '#5F5F5A',
+    btnOn: { bg: '#E8ECFD', fg: '#3451D1', border: '1px solid #9FB0F5' },
+    btnOff: { bg: '#FFFFFF', fg: '#1C1C1B', border: '1px solid #E3E3E0' },
+    ringOff: 'inset 0 0 0 1px rgba(0,0,0,0.12)', ringGap: '#FFFFFF', scrim: 'rgba(20,20,20,0.18)'
+  }
+};
+const PALETTE = [
+  { hex: '#E03131', label: 'Red' }, { hex: '#E8590C', label: 'Orange' }, { hex: '#2F9E44', label: 'Green' },
+  { hex: '#1971C2', label: 'Blue' }, { hex: '#1C1C1B', label: 'Black' }
+];
+// on this A3 sheet shown at 62 %: 1 pt of text = 0.83 px, 1 mm = 2.36 px
+const PT_PX = 0.8316;
+const MM_PX = 2.357;
+// line widths of ISO 128 (mm): the arrows step through them, any value can be typed
+const ISO_W = [0.13, 0.18, 0.25, 0.35, 0.5, 0.7, 1, 1.4, 2];
+const LINES = [
+  { v: 'solid', aria: 'Continuous line', d: 'M3 12h18', cap: 'round' },
+  { v: 'dashed', aria: 'Dashed line', d: 'M3 12h4.5M10 12h4.5M17 12h4', cap: 'butt' },
+  { v: 'chain', aria: 'Chain line, thin (long dash, dot)', d: 'M2 12h8M13 12h1.4M17 12h5', cap: 'butt' },
+  { v: 'chain2', aria: 'Chain line with two dots', d: 'M2 12h6.5M10.5 12h1.3M13.8 12h1.3M17.5 12h4.5', cap: 'butt' }
+];
+const SYM = {
+  straightness: { label: 'Straightness', d: 'M4 12h16' },
+  flatness: { label: 'Flatness', d: 'M7 16.5l3.2-9H20l-3.2 9z' },
+  circularity: { label: 'Circularity', d: 'M12 5a7 7 0 1 1 0 14a7 7 0 1 1 0-14z' },
+  cylindricity: { label: 'Cylindricity', d: 'M12 6.5a5.5 5.5 0 1 1 0 11a5.5 5.5 0 1 1 0-11zM5 19.5L10 4.5M14 19.5l5-15' },
+  lineprofile: { label: 'Profile of a line', d: 'M4 16a8 8 0 0 1 16 0' },
+  surfaceprofile: { label: 'Profile of a surface', d: 'M4 16a8 8 0 0 1 16 0z' },
+  parallelism: { label: 'Parallelism', d: 'M6 18.5L11 5.5M13 18.5l5-13' },
+  perpendicularity: { label: 'Perpendicularity', d: 'M5 18.5h14M12 18.5V5' },
+  angularity: { label: 'Angularity', d: 'M5 18.5h14M5 18.5L17 7' },
+  position: { label: 'Position', d: 'M12 6a6 6 0 1 1 0 12a6 6 0 1 1 0-12zM12 3v18M3 12h18' },
+  concentricity: { label: 'Concentricity / coaxiality', d: 'M12 5a7 7 0 1 1 0 14a7 7 0 1 1 0-14zM12 8.5a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7z' },
+  symmetry: { label: 'Symmetry', d: 'M6 8h12M3 12h18M6 16h12' },
+  circularrunout: { label: 'Circular runout', d: 'M6 18L17 7M11.5 7H17v5.5' },
+  totalrunout: { label: 'Total runout', d: 'M4 19.5h16M6 19.5L13 8.5M12 19.5l7-11M9.5 8.5H13V12M15.5 8.5H19V12' }
+};
+const FAMILIES = [
+  { name: 'Form', keys: ['straightness', 'flatness', 'circularity', 'cylindricity'] },
+  { name: 'Profile', keys: ['lineprofile', 'surfaceprofile'] },
+  { name: 'Orientation', keys: ['parallelism', 'perpendicularity', 'angularity'] },
+  { name: 'Location', keys: ['position', 'concentricity', 'symmetry'] },
+  { name: 'Runout', keys: ['circularrunout', 'totalrunout'] }
+];
+const MODS = [
+  { t: 'M', label: 'Maximum material requirement' }, { t: 'L', label: 'Least material requirement' },
+  { t: 'P', label: 'Projected tolerance zone' }, { t: 'E', label: 'Envelope requirement' },
+  { t: 'F', label: 'Free state' }, { t: 'T', label: 'Tangent plane' },
+  { t: 'U', label: 'Unequally disposed zone' }, { t: 'CZ', label: 'Combined zone' }
+];
+const DMODS = [{ t: 'M', label: 'Datum at maximum material' }, { t: 'L', label: 'Datum at least material' }];
+const TOOLS = [
+  [
+    { id: 'select', label: 'Select', key: 'V', d: 'M6 3.5l12 7.2-5.3 1.4-2.7 5.4z' },
+    { id: 'hand', label: 'Pan (or middle button, anywhere)', key: 'H', d: 'M7 11V6.5a1.5 1.5 0 0 1 3 0V11M10 10.5V5a1.5 1.5 0 0 1 3 0v5.5M13 10.5V6a1.5 1.5 0 0 1 3 0v6.5M16 10V8.5a1.5 1.5 0 0 1 3 0v5c0 4-2.7 7-6.5 7-2.8 0-4.4-1.4-5.8-3.6L4.3 14a1.5 1.5 0 0 1 2.4-1.7L8 14' }
+  ],
+  [
+    { id: 'text', label: 'Text (drag from a point: text with an arrow)', key: 'T', d: 'M5 6.5V4.5h14v2M12 4.5v15M9 19.5h6' },
+    { id: 'arrow', label: 'Arrow / line', key: 'A', d: 'M5 19L19 5M10.5 5H19v8.5' },
+    { id: 'shape', label: 'Shape', key: 'R', d: 'M4 5h9v9H4zM16.5 11a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7z' }
+  ],
+  [
+    { id: 'gdt', label: 'GD&T frame', key: 'G', d: 'M3 8h18v8H3zM9.5 8v8M15.5 8v8M6.25 10.25a1.75 1.75 0 1 1 0 3.5a1.75 1.75 0 1 1 0-3.5z' },
+    { id: 'dimension', label: 'Dimension', key: 'D', d: 'M4 7v10M20 7v10M4 12h16M7 9.5L4 12l3 2.5M17 9.5l3 2.5-3 2.5' }
+  ]
+];
+const KIND = { callout: 'Text with arrow', arrow: 'Arrow', gdt: 'GD&T frame', image: 'Image', text: 'Text', shape: 'Shape' };
+const BASE_IDS = ['c1', 'c2', 'a3', 'f4'];
+const NUM = { c1: 1, c2: 2, a3: 3, f4: 4 };
+// stands for a screenshot pasted earlier (a 3D view of the part)
+const SAMPLE_IMG = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent([
+  '<svg xmlns="http://www.w3.org/2000/svg" width="360" height="270" viewBox="0 0 360 270">',
+  '<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4F6F93"/><stop offset="1" stop-color="#D9E3EE"/></linearGradient></defs>',
+  '<rect width="360" height="270" fill="url(#bg)"/>',
+  '<ellipse cx="185" cy="228" rx="122" ry="13" fill="rgba(0,0,0,0.13)"/>',
+  '<polygon points="60,150 170,200 170,218 60,168" fill="#8E9AA6" stroke="#56616C" stroke-width="0.8" stroke-linejoin="round"/>',
+  '<polygon points="170,200 310,140 310,158 170,218" fill="#A7B2BC" stroke="#56616C" stroke-width="0.8" stroke-linejoin="round"/>',
+  '<polygon points="60,150 200,90 310,140 170,200" fill="#C6CFD7" stroke="#56616C" stroke-width="0.8" stroke-linejoin="round"/>',
+  '<g transform="rotate(-9 185 145)"><ellipse cx="185" cy="145" rx="31" ry="15" fill="#3E4852"/><ellipse cx="185" cy="149" rx="27" ry="10.5" fill="#5D6873"/></g>',
+  '<g fill="#3E4852"><ellipse cx="100.8" cy="150" rx="8" ry="4" transform="rotate(-9 100.8 150)"/><ellipse cx="198.8" cy="108" rx="8" ry="4" transform="rotate(-9 198.8 108)"/>',
+  '<ellipse cx="171.2" cy="182" rx="8" ry="4" transform="rotate(-9 171.2 182)"/><ellipse cx="269.2" cy="140" rx="8" ry="4" transform="rotate(-9 269.2 140)"/></g>',
+  '<g stroke-width="2" stroke-linecap="round"><path d="M34 238l22 10" stroke="#E03131"/><path d="M34 238l24-12" stroke="#2F9E44"/><path d="M34 238v-24" stroke="#1971C2"/></g>',
+  '</svg>'
+].join(''));
+const OTHER = [
+  { n: 6, page: 2, kind: 'callout', text: 'Cote 35 à confirmer avec le fournisseur', zone: 'B1', color: '#1971C2' },
+  { n: 7, page: 2, kind: 'shape', text: 'Rectangle', zone: 'A3', color: '#E03131' },
+  { n: 8, page: 4, kind: 'text', text: 'OK pour fabrication', zone: 'C2', color: '#2F9E44' }
+];
+const RECENT = [
+  { name: 'Ensemble_convoyeur_7702.pdf', folder: '\\\\serveur\\BE\\Convoyeur', meta: '42 folios', when: '18 Nov', pages: 42, title: 'ENSEMBLE CONVOYEUR', num: '7702-0000' },
+  { name: 'Plaque_fixation_1120-0009_A.pdf', folder: 'C:\\Plans\\Ligne 4', meta: '1 folio · 3 annotations', when: '15 Nov', pages: 1, title: 'PLAQUE FIXATION', num: '1120-0009' },
+  { name: 'Arbre_entrainement_5501-0133_D.pdf', folder: 'C:\\Plans\\Transmission', meta: '4 folios · 1 annotation', when: '9 Nov', pages: 4, title: 'ARBRE ENTRAINEMENT', num: '5501-0133' },
+  { name: 'Bride_support_4521-0087_C.pdf', folder: 'C:\\Plans\\Ligne 4', meta: '15 folios · 8 annotations', when: 'Today', pages: 15, title: 'BRIDE SUPPORT', num: '4521-0087' }
+];
+// GD&T frame, in sheet units at 16 pt (scale 1); the frame scales with its text height
+const FR = { x: 486, y: 404, note: 18, symW: 30, tolW: 96, dW: 34, rowH: 24.5, cellH: 23 };
+const FIT = { sc: 1, tx: 0, ty: 0 };
+
+function zoomOn(cx, cy, sc) { return { sc, tx: -(cx - 495) * sc, ty: -(cy - 350) * sc }; }
+function row(sym, dia, val, mods, d) { return { sym, dia, val, mods, d: d.map(x => ({ t: x, m: '' })) }; }
+function hexToRgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
+function rgbToHex(r, g, b) { return '#' + [r, g, b].map(x => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, '0')).join('').toUpperCase(); }
+function hexToHsv(hex) {
+  const c = hexToRgb(hex).map(x => x / 255);
+  const mx = Math.max(c[0], c[1], c[2]), mn = Math.min(c[0], c[1], c[2]), d = mx - mn;
+  let h = 0;
+  if (d) {
+    if (mx === c[0]) h = ((c[1] - c[2]) / d) % 6; else if (mx === c[1]) h = (c[2] - c[0]) / d + 2; else h = (c[0] - c[1]) / d + 4;
+    h *= 60; if (h < 0) h += 360;
+  }
+  return { h, s: mx ? d / mx : 0, v: mx };
+}
+function hsvToHex(h, s, v) {
+  const c = v * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = v - c;
+  let r = 0, g = 0, b = 0;
+  if (h < 60) { r = c; g = x; } else if (h < 120) { r = x; g = c; } else if (h < 180) { g = c; b = x; }
+  else if (h < 240) { g = x; b = c; } else if (h < 300) { r = x; b = c; } else { r = c; b = x; }
+  return rgbToHex((r + m) * 255, (g + m) * 255, (b + m) * 255);
+}
+function baseTabs() {
+  return [
+    { name: 'Bride_support_4521-0087_C.pdf', pages: 15, title: 'BRIDE SUPPORT', num: '4521-0087', main: true, page: 1, view: FIT, dirty: true, seed: 0 },
+    { name: 'Carter_moteur_3310-0412_B.pdf', pages: 8, title: 'CARTER MOTEUR', num: '3310-0412', main: false, page: 1, view: FIT, dirty: false, seed: 5 }
+  ];
+}
+function base() {
+  return {
+    tabs: baseTabs(), active: 0, newTab: false,
+    tool: 'select', sel: null, cell: null, hoverEnd: null, panel: false, overview: false,
+    menu: false, more: false, palette: false, query: '', deleted: [],
+    drafts: {}, picker: null, hexDraft: null, ctxMenu: null, recent: [], imgIds: ['i5'], imgSeq: 9,
+    ann: {
+      c1: { kind: 'callout', color: '#E03131', fontPt: 16, widthMm: 0.6, frame: true, end: 'arrow' },
+      c2: { kind: 'callout', color: '#1971C2', fontPt: 16, widthMm: 0.6, frame: true, end: 'arrow' },
+      a3: { kind: 'arrow', color: '#E8590C', widthMm: 0.7, line: 'solid', start: 'none', end: 'arrow' },
+      f4: { kind: 'gdt', color: '#1C1C1B', fontPt: 16 },
+      i5: { kind: 'image', n: 5, src: SAMPLE_IMG, name: '', doc: 'Bride_support_4521-0087_C.pdf', page: 1, x: 770, y: 300, wMm: 76, ratio: 4 / 3, opacity: 100, frame: false, color: '#868E96' }
+    },
+    pen: { color: '#E8590C', fontPt: 14, widthMm: 0.5, line: 'solid', fill: false, frame: true, start: 'none', end: 'arrow', shape: 'rect', decimals: 1 },
+    g: { above: '4×', allAround: false, rows: [row('position', true, '0.1', ['M'], ['A', 'B', 'C'])] }
+  };
+}
+function sceneState(scene) {
+  const s = base();
+  if (scene === 'arrow') { s.sel = 'a3'; s.hoverEnd = 'A'; s.ann.a3 = Object.assign({}, s.ann.a3, { line: 'chain', widthMm: 0.5 }); }
+  if (scene === 'gdt') {
+    s.sel = 'f4'; s.cell = 'r1.d0';
+    s.g = { above: '4×', allAround: true, rows: [row('position', true, '0.1', ['M'], ['A', 'B', 'C']), row('perpendicularity', true, '0.05', [], ['A-B'])] };
+    s.tabs[0].view = zoomOn(585, 446, 1.7);
+  }
+  if (scene === 'list') { s.panel = true; s.sel = 'c2'; s.tabs[0].view = zoomOn(298, 190, 2); }
+  if (scene === 'tabs') { s.newTab = true; }
+  if (scene === 'palette') { s.palette = true; }
+  if (scene === 'color') {
+    s.sel = 'c1';
+    s.ann.c1 = Object.assign({}, s.ann.c1, { color: '#7048E8' });
+    s.picker = hexToHsv('#7048E8');
+    s.recent = ['#0B7285', '#7048E8'];
+    s.tabs[0].view = zoomOn(560, 140, 1.5);
+  }
+  if (scene === 'image') { s.sel = 'i5'; s.tabs[0].view = zoomOn(860, 360, 1.6); }
+  return s;
+}
+function head(x1, y1, x2, y2, len, w) {
+  const t = Math.atan2(y2 - y1, x2 - x1);
+  const bx = x2 - len * Math.cos(t), by = y2 - len * Math.sin(t);
+  const px = -Math.sin(t) * w, py = Math.cos(t) * w;
+  const f = v => v.toFixed(1);
+  return f(x2) + ',' + f(y2) + ' ' + f(bx + px) + ',' + f(by + py) + ' ' + f(bx - px) + ',' + f(by - py);
+}
+function endGeom(style, x1, y1, x2, y2, show, wpx) {
+  const len = 8 + 2.2 * wpx, half = 3.2 + 1.1 * wpx;
+  const p = head(x1, y1, x2, y2, len, half).split(' ');
+  return {
+    fill: p.join(' '), fillDisp: show && style === 'arrow' ? 'inline' : 'none',
+    open: p[1] + ' ' + p[0] + ' ' + p[2], openDisp: show && style === 'open' ? 'inline' : 'none',
+    dotDisp: show && style === 'dot' ? 'inline' : 'none', r: (2 + 0.9 * wpx).toFixed(1), len
+  };
+}
+function dashFor(line, wpx) {
+  const k = Math.max(1, wpx);
+  const pat = { dashed: [6, 3], chain: [14, 2.5, 1.6, 2.5], chain2: [12, 2.2, 1.4, 2.2, 1.4, 2.2] }[line];
+  return pat ? pat.map(x => (x * k).toFixed(2)).join(' ') : 'none';
+}
+function thumbPath(i) {
+  if (i === 0) return 'M2 2h95v66H2zM63.4 59.4h34v9h-34zM16 19h28a2 2 0 0 1 2 2v18a2 2 0 0 1-2 2H16a2 2 0 0 1-2-2V21a2 2 0 0 1 2-2zM30 25a5 5 0 1 1 0 10a5 5 0 1 1 0-10zM60 19h4v4.5h4v10h-4v7.5h-4z';
+  const r = k => ((i * 7 + k * 13) % 5);
+  let d = 'M2 2h95v66H2zM63.4 59.4h34v9h-34z';
+  const views = [[10 + r(1), 12, 24 + r(2) * 2, 18 + r(3)], [46, 12 + r(4), 16, 20], [10, 38 + r(2), 20 + r(5), 14], [42 + r(6), 40, 14, 12]];
+  views.forEach(v => { d += 'M' + v[0] + ' ' + v[1] + 'h' + v[2] + 'v' + v[3] + 'h-' + v[2] + 'z'; });
+  return d;
+}
+function zone(x, y) {
+  return 'ABC'[Math.min(2, Math.max(0, Math.floor((y - 16) / 222.67)))] + (1 + Math.min(3, Math.max(0, Math.floor((x - 16) / 239.5))));
+}
+function cellsOf(g, k) {
+  const out = [];
+  g.rows.forEach((r, ri) => {
+    const y = FR.y + (FR.note + 1.5 + ri * FR.rowH) * k;
+    const x0 = FR.x + 1.5 * k;
+    out.push({ id: 'r' + ri + '.sym', ri, kind: 'sym', x: x0, y, w: FR.symW * k });
+    out.push({ id: 'r' + ri + '.tol', ri, kind: 'tol', x: x0 + FR.symW * k, y, w: FR.tolW * k });
+    r.d.forEach((_, di) => out.push({ id: 'r' + ri + '.d' + di, ri, di, kind: 'datum', x: x0 + (FR.symW + FR.tolW + FR.dW * di) * k, y, w: FR.dW * k }));
+  });
+  return out;
+}
+
+class Component extends DCLogic {
+  cur() { return Object.assign(sceneState(this.props.scene || 'review'), this.state || {}); }
+  upd(fn) { const c = this.cur(); this.setState(Object.assign({}, c, fn(c))); }
+  componentDidUpdate(prev) {
+    if (prev.scene !== this.props.scene) this.setState(sceneState(this.props.scene || 'review'));
+  }
+  componentDidMount() { this.bindPaste(); }
+  componentWillUnmount() {
+    if (this.pasteFn && typeof window !== 'undefined') window.removeEventListener('paste', this.pasteFn);
+    this.pasteFn = null;
+  }
+  // Ctrl+V anywhere: an image in the clipboard lands on the drawing under the mouse
+  bindPaste() {
+    if (this.pasteFn || typeof window === 'undefined') return;
+    this.pasteFn = e => {
+      if (!this.hot) return;
+      const items = (e.clipboardData && e.clipboardData.items) || [];
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].kind === 'file' && /^image\//.test(items[i].type)) { e.preventDefault(); this.readFile(items[i].getAsFile(), this.lastPt); return; }
+      }
+    };
+    window.addEventListener('paste', this.pasteFn);
+  }
+  readFile(file, at) {
+    if (!file || !/^image\//.test(file.type) || typeof FileReader === 'undefined') return;
+    const r = new FileReader();
+    r.onload = () => this.addImage(r.result, file.name || '', at);
+    r.readAsDataURL(file);
+  }
+  pasteClipboard(at) {
+    // in this preview the browser may refuse the clipboard: a sample picture stands in
+    const fallback = () => this.addImage(SAMPLE_IMG, '', at);
+    try {
+      if (typeof navigator === 'undefined' || !navigator.clipboard || !navigator.clipboard.read) { fallback(); return; }
+      navigator.clipboard.read().then(items => {
+        for (const it of items) {
+          const t = it.types.find(x => /^image\//.test(x));
+          if (t) return it.getType(t).then(b => this.readFile(new File([b], '', { type: t }), at));
+        }
+        fallback();
+      }).catch(fallback);
+    } catch (err) { fallback(); }
+  }
+  addImage(src, name, at) {
+    const place = ratio => this.upd(c => {
+      if (c.newTab || !c.tabs.length) return {};
+      const d = c.tabs[c.active], vv = d.view;
+      const ccw = 1440 - 52 - (c.panel ? 300 : 0);
+      const w = Math.min(120 * MM_PX, ccw / vv.sc * 0.4, 856 / vv.sc * 0.4 * ratio), h = w / ratio;
+      const cx = at ? at[0] : 495 - vv.tx / vv.sc, cy = at ? at[1] : 350 - vv.ty / vv.sc;
+      const n = c.imgSeq, id = 'i' + n;
+      const ann = Object.assign({}, c.ann, { [id]: { kind: 'image', n, src, name, doc: d.name, page: d.page, x: cx - w / 2, y: cy - h / 2, wMm: +(w / MM_PX).toFixed(1), ratio, opacity: 100, frame: false, color: '#868E96' } });
+      return { ann, imgIds: c.imgIds.concat([id]), imgSeq: n + 1, sel: id, tool: 'select', cell: null, overview: false, picker: null, more: false, menu: false, palette: false, query: '', tabs: this.docPatch(c, { dirty: true }) };
+    });
+    if (typeof Image === 'undefined') { place(4 / 3); return; }
+    const img = new Image();
+    img.onload = () => place(img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 4 / 3);
+    img.onerror = () => place(4 / 3);
+    img.src = src;
+  }
+  docPatch(c, patch) {
+    const tabs = c.tabs.slice();
+    tabs[c.active] = Object.assign({}, tabs[c.active], patch);
+    return tabs;
+  }
+  setView(view) { this.upd(c => ({ tabs: this.docPatch(c, { view }) })); }
+  // one patch for a style change: the selection, or the next annotation
+  stylePatch(c, key, value) {
+    if (c.sel) {
+      const ann = Object.assign({}, c.ann);
+      ann[c.sel] = Object.assign({}, ann[c.sel], { [key]: value });
+      return { ann, tabs: this.docPatch(c, { dirty: true }) };
+    }
+    return { pen: Object.assign({}, c.pen, { [key]: value }) };
+  }
+  setStyle(key, value) { this.upd(c => this.stylePatch(c, key, value)); }
+  rowPatch(c, ri, patch) {
+    const rows = c.g.rows.slice();
+    rows[ri] = Object.assign({}, rows[ri], patch);
+    return { g: Object.assign({}, c.g, { rows }), tabs: this.docPatch(c, { dirty: true }) };
+  }
+  setRow(ri, patch, extra) { this.upd(c => Object.assign(this.rowPatch(c, ri, patch), extra || {})); }
+  nextCell(c) {
+    const k = (c.ann.f4.fontPt || 16) / 16;
+    const order = cellsOf(c.g, k).map(x => x.id).concat(['above']);
+    const i = order.indexOf(c.cell);
+    return order[(i + 1) % order.length];
+  }
+  closePatch(c) {
+    const out = { menu: false, more: false, palette: false, query: '', picker: null, hexDraft: null, ctxMenu: null };
+    if (c.picker) {
+      const t = c.sel ? c.ann[c.sel] : c.pen;
+      const preset = PALETTE.some(p => p.hex === t.color);
+      if (!preset) out.recent = [t.color].concat(c.recent.filter(x => x !== t.color)).slice(0, 6);
+    }
+    return out;
+  }
+
+  renderVals() {
+    this.bindPaste();
+    const s = this.cur();
+    const T = THEMES[this.props.theme === 'light' ? 'light' : 'dark'];
+    const hasDoc = !s.newTab && s.tabs.length > 0;
+    const doc = hasDoc ? s.tabs[s.active] : { name: '', pages: 0, page: 0, view: FIT, title: '', num: '', main: false, dirty: false, seed: 0 };
+    const V = doc.view;
+    const cw = 1440 - 52 - (s.panel && hasDoc ? 300 : 0), ch = 856;
+    const P = (x, y) => ({ x: cw / 2 + V.tx + (x - 495) * V.sc, y: ch / 2 + V.ty + (y - 350) * V.sc });
+    const has = id => {
+      const an = s.ann[id];
+      if (!hasDoc || !an || s.deleted.indexOf(id) >= 0) return false;
+      return an.kind === 'image' ? an.doc === doc.name && an.page === doc.page : doc.main && doc.page === 1;
+    };
+    const ids = BASE_IDS.concat(s.imgIds);
+    const numOf = id => NUM[id] || s.ann[id].n;
+    const imW = id => s.ann[id].wMm * MM_PX;
+    const imH = id => imW(id) / s.ann[id].ratio;
+    const A = s.ann;
+    const ctx = s.sel ? A[s.sel].kind : s.tool;
+    const target = s.sel ? A[s.sel] : s.pen;
+    const noop = () => {};
+
+    // ---------- tabs
+    const tabs = s.tabs.map((t, i) => {
+      const on = !s.newTab && i === s.active;
+      return {
+        name: t.name, on, dirty: t.dirty, closeLabel: 'Close ' + t.name,
+        bg: on ? T.tabOn : 'transparent', border: on ? T.tabBorder : '1px solid transparent',
+        fg: on ? T.text : T.text2, weight: on ? 600 : 500,
+        pick: () => this.upd(() => ({ active: i, newTab: false, sel: null, cell: null, overview: false, picker: null })),
+        close: () => this.upd(c => {
+          const rest = c.tabs.filter((_, k) => k !== i);
+          const active = Math.max(0, Math.min(rest.length - 1, c.active > i ? c.active - 1 : c.active));
+          return { tabs: rest, active, newTab: rest.length === 0 || c.newTab, sel: null, cell: null, picker: null };
+        })
+      };
+    });
+    if (s.newTab) tabs.push({ name: 'New tab', on: true, dirty: false, closeLabel: 'Close the new tab', bg: T.tabOn, border: T.tabBorder, fg: T.text, weight: 600, pick: noop, close: () => this.upd(c => ({ newTab: c.tabs.length === 0 })) });
+
+    // ---------- tools
+    const toolGroups = TOOLS.map((grp, gi) => ({
+      pad: gi === 0 ? '0 0 6px' : '6px 0',
+      border: gi === 0 ? '0' : '1px solid ' + T.border,
+      tools: grp.map(t => {
+        const on = hasDoc && s.tool === t.id;
+        return {
+          tip: t.label + '  (' + t.key + ')', d: t.d, pressed: on,
+          bg: on ? T.accentSoft : 'transparent', fg: on ? T.accentFg : T.icon,
+          pick: () => this.upd(c => (!c.newTab && c.tabs.length) ? ({ tool: t.id, sel: null, cell: null, more: false, menu: false, overview: false, picker: null }) : {})
+        };
+      })
+    }));
+
+    // ---------- contextual bar: numbers you can type or step, and option groups
+    const ENDS_B = [
+      { v: 'none', aria: 'No end', d: 'M4 12h16' },
+      { v: 'arrow', aria: 'Arrow', d: 'M4 12h11M15 7.5l5 4.5-5 4.5z', fill: 'currentColor' },
+      { v: 'open', aria: 'Open arrow', d: 'M4 12h16M15 7l5 5-5 5' },
+      { v: 'dot', aria: 'Dot', d: 'M4 12h11M17.5 9.5a2.5 2.5 0 1 1 0 5a2.5 2.5 0 1 1 0-5z', fill: 'currentColor' }
+    ];
+    const ENDS_A = [
+      { v: 'none', aria: 'No end', d: 'M4 12h16' },
+      { v: 'arrow', aria: 'Arrow', d: 'M20 12H9M9 7.5L4 12l5 4.5z', fill: 'currentColor' },
+      { v: 'open', aria: 'Open arrow', d: 'M20 12H4M9 7l-5 5 5 5' },
+      { v: 'dot', aria: 'Dot', d: 'M20 12H9M6.5 9.5a2.5 2.5 0 1 1 0 5a2.5 2.5 0 1 1 0-5z', fill: 'currentColor' }
+    ];
+    const SPEC = {
+      text: { label: 'Text', colors: 1, font: 1, width: 1, frame: 1, endB: 1, hint: 'Click: text · drag from a point: text + arrow' },
+      callout: { label: 'Text with arrow', colors: 1, font: 1, width: 1, frame: 1, endB: 1 },
+      arrow: { label: 'Arrow', colors: 1, width: 1, line: 1, endA: 1, endB: 1, hint: s.sel ? '' : 'Drag from end A to end B' },
+      shape: { label: 'Shape', shape: 1, colors: 1, width: 1, line: 1, fill: 1, hint: 'Drag · Shift: square or circle' },
+      image: { label: 'Image', imgCtl: 1, hint: 'Drag to move · corners resize, proportions kept' },
+      gdt: s.sel ? { label: 'GD&T frame', colors: 1, font: 1, gdt: 1, hint: 'Click a cell to change it' } : { label: 'GD&T frame', font: 1, hint: 'Click where the frame goes' },
+      dimension: { label: 'Dimension', colors: 1, width: 1, font: 1, decimals: 1, hint: 'Click two points, then the line' },
+      hand: { label: 'Pan', hint: 'Drag to move · the middle button and the wheel work with any tool' }
+    };
+    const spec = SPEC[ctx] || { label: '' };
+    const optList = (options, current, onPick) => options.map(o => {
+      const on = o.v === current;
+      return {
+        aria: o.aria, on, pick: () => onPick(o.v),
+        hasIcon: !!o.d, hasText: !o.d, d: o.d || '', t: o.t || '', sw: o.sw || 1.8, fill: o.fill || 'none', cap: o.cap || 'round',
+        bg: on ? T.segOn : 'transparent', fg: on ? T.text : T.text2, shadow: on ? T.segOnShadow : 'none'
+      };
+    });
+    const seg = (aria, options, current, onPick, extra) => Object.assign({
+      isSeg: true, isNum: false, aria, options: optList(options, current, onPick), hasTag: false, tag: '', tagFg: T.text2,
+      enter: noop, leave: noop, bg: T.seg, ring: 'none', hasSwap: false, swap: noop,
+      label: '', tip: aria, text: '', unit: '', w: 0, up: noop, down: noop, upLabel: '', downLabel: '', onChange: noop, onKey: noop, onBlur: noop
+    }, extra || {});
+    const st = key => v => this.setStyle(key, v);
+    const draftKey = key => (s.sel || 'pen') + '.' + key;
+    const num = (key, label, aria, unit, curV, o) => {
+      const dk = draftKey(key);
+      const fmt = v => o.dec === 0 ? String(Math.round(v)) : String(+(+v).toFixed(o.dec));
+      const clampv = v => Math.max(o.min, Math.min(o.max, v));
+      const up = v => {
+        if (o.series) { const nx = o.series.find(x => x > v + 1e-9); return nx != null ? nx : clampv(+(v * 1.4).toFixed(2)); }
+        return clampv(+(v + o.step).toFixed(3));
+      };
+      const down = v => {
+        if (o.series) { const lo = o.series.filter(x => x < v - 1e-9); return lo.length ? lo[lo.length - 1] : clampv(+(v / 1.4).toFixed(2)); }
+        return clampv(+(v - o.step).toFixed(3));
+      };
+      const commit = v => this.upd(c => {
+        const drafts = Object.assign({}, c.drafts); delete drafts[dk];
+        return Object.assign({ drafts }, this.stylePatch(c, key, v));
+      });
+      return {
+        isNum: true, isSeg: false, label, aria, unit, w: o.w || 40,
+        options: [], hasTag: false, tag: '', tagFg: T.text2, enter: noop, leave: noop, bg: 'transparent', ring: 'none', hasSwap: false, swap: noop,
+        tip: aria + ' · type a value or use the arrows',
+        text: s.drafts[dk] != null ? s.drafts[dk] : fmt(curV),
+        upLabel: 'Increase', downLabel: 'Decrease',
+        up: () => commit(up(curV)), down: () => commit(down(curV)),
+        onChange: e => {
+          const t = e.target.value;
+          const v = parseFloat(t.replace(',', '.'));
+          this.upd(c => {
+            const drafts = Object.assign({}, c.drafts, { [dk]: t });
+            return (!isNaN(v) && v >= o.min && v <= o.max) ? Object.assign({ drafts }, this.stylePatch(c, key, v)) : { drafts };
+          });
+        },
+        onKey: e => {
+          if (e.key === 'ArrowUp') { e.preventDefault(); commit(up(curV)); }
+          else if (e.key === 'ArrowDown') { e.preventDefault(); commit(down(curV)); }
+          else if (e.key === 'Enter') { e.preventDefault(); commit(curV); }
+        },
+        onBlur: () => this.upd(c => { const drafts = Object.assign({}, c.drafts); delete drafts[dk]; return { drafts }; })
+      };
+    };
+    const endExtra = (tag, swap, noTag) => {
+      const lit = s.hoverEnd === tag;
+      return {
+        hasTag: !noTag, tag, tagFg: lit ? T.accentFg : T.text2,
+        ring: lit ? '0 0 0 1.5px ' + T.accent : 'none',
+        enter: () => this.upd(() => ({ hoverEnd: tag })),
+        leave: () => this.upd(() => ({ hoverEnd: null })),
+        hasSwap: !!swap, swap: swap || noop
+      };
+    };
+    const ctls = [];
+    if (spec.imgCtl) {
+      ctls.push(num('wMm', 'Width', 'Image width (the height follows)', 'mm', target.wMm, { min: 5, max: 400, step: 5, dec: 1, w: 44 }));
+      ctls.push(num('opacity', 'Opacity', 'Opacity', '%', target.opacity, { min: 10, max: 100, step: 10, dec: 0, w: 34 }));
+      ctls.push(seg('Frame', [
+        { v: false, aria: 'No frame', d: 'M4 5h16v14H4z', sw: 1.2 },
+        { v: true, aria: 'Thin frame', d: 'M4 5h16v14H4z', sw: 2.4 }
+      ], target.frame, st('frame')));
+    }
+    if (spec.shape) ctls.push(seg('Shape', [
+      { v: 'rect', aria: 'Rectangle', d: 'M4 6h16v12H4z' },
+      { v: 'ellipse', aria: 'Ellipse', d: 'M12 6c4.4 0 8 2.7 8 6s-3.6 6-8 6-8-2.7-8-6 3.6-6 8-6z' },
+      { v: 'polyline', aria: 'Polyline', d: 'M4 18l5-9 5 5 6-9' },
+      { v: 'freehand', aria: 'Freehand', d: 'M3 15c3-6 5-6 6-3s2 5 5 1 4-6 7-3' }
+    ], target.shape, st('shape')));
+    if (spec.font) ctls.push(num('fontPt', ctx === 'gdt' ? 'Text' : 'Size', ctx === 'gdt' ? 'Text height of the frame' : 'Text size', 'pt', target.fontPt || 14, { min: 4, max: 144, step: 1, dec: 1, w: 38 }));
+    if (spec.width) ctls.push(num('widthMm', 'Width', 'Line width', 'mm', target.widthMm, { min: 0.05, max: 5, series: ISO_W, dec: 2, w: 44 }));
+    if (spec.line) ctls.push(seg('Line type', LINES, target.line, st('line')));
+    if (spec.fill) ctls.push(seg('Fill', [
+      { v: false, aria: 'No fill', d: 'M5 6.5h14v11H5z' }, { v: true, aria: 'Light fill', d: 'M5 6.5h14v11H5z', fill: 'currentColor' }
+    ], target.fill, st('fill')));
+    if (spec.decimals) ctls.push(num('decimals', 'Decimals', 'Decimals of the measured value', '', target.decimals, { min: 0, max: 3, step: 1, dec: 0, w: 26 }));
+    if (spec.frame) ctls.push(seg('Box', [
+      { v: false, aria: 'No box', d: 'M7 9h10M7 12.5h10M7 16h6' }, { v: true, aria: 'Box', d: 'M4 6h16v12H4zM8 10h8M8 14h5' }
+    ], target.frame, st('frame')));
+    if (spec.endA) ctls.push(seg('End A (start)', ENDS_A, target.start, st('start'), endExtra('A')));
+    if (spec.endB) ctls.push(seg(spec.endA ? 'End B (tip)' : 'End at the point', ENDS_B, target.end, st('end'),
+      endExtra('B', spec.endA ? () => this.upd(c => {
+        const t0 = c.sel ? c.ann[c.sel] : c.pen;
+        const sw = { start: t0.end, end: t0.start };
+        if (c.sel) { const ann = Object.assign({}, c.ann); ann[c.sel] = Object.assign({}, ann[c.sel], sw); return { ann, tabs: this.docPatch(c, { dirty: true }) }; }
+        return { pen: Object.assign({}, c.pen, sw) };
+      }) : null, !spec.endA)));
+    if (spec.gdt) {
+      ctls.push(seg('All around', [
+        { v: false, aria: 'Not all around', d: 'M4 12h16' },
+        { v: true, aria: 'All around', d: 'M4 12h5.5M14.5 12H20M12 9.5a2.5 2.5 0 1 1 0 5a2.5 2.5 0 1 1 0-5z' }
+      ], s.g.allAround, v => this.upd(c => ({ g: Object.assign({}, c.g, { allAround: v }), tabs: this.docPatch(c, { dirty: true }) }))));
+      ctls.push(seg('Lines in the frame', [
+        { v: 1, aria: 'One line', d: 'M3 9h18v6H3zM9 9v6' },
+        { v: 2, aria: 'Two lines', d: 'M3 6h18v12H3zM3 12h18M9 6v12' }
+      ], s.g.rows.length, v => this.upd(c => {
+        const rows = v === 2 ? (c.g.rows.length > 1 ? c.g.rows : c.g.rows.concat([row('position', true, '0.05', [], ['A'])])) : c.g.rows.slice(0, 1);
+        return { g: Object.assign({}, c.g, { rows }), cell: v === 2 ? 'r1.sym' : null, tabs: this.docPatch(c, { dirty: true }) };
+      })));
+    }
+    const isPreset = PALETTE.some(p => p.hex === target.color);
+    const bar = {
+      show: hasDoc && !s.overview && ctx !== 'select',
+      z: (s.more || s.picker) ? 60 : 20,
+      label: spec.label,
+      showColors: !!spec.colors,
+      colors: PALETTE.map(p => {
+        const on = target.color === p.hex;
+        return { hex: p.hex, label: p.label, on, ring: on ? '0 0 0 2px ' + T.ringGap + ', 0 0 0 4px ' + p.hex : T.ringOff, pick: () => this.upd(c => Object.assign(this.stylePatch(c, 'color', p.hex), c.picker ? { picker: hexToHsv(p.hex), hexDraft: null } : {})) };
+      }),
+      ctls,
+      showHint: !!spec.hint && (!s.sel || ctx === 'gdt' || ctx === 'image'), hint: spec.hint || '',
+      showActions: !!s.sel,
+      remove: () => this.upd(c => ({ deleted: c.deleted.concat([c.sel]), sel: null, cell: null, more: false, hoverEnd: null, picker: null, tabs: this.docPatch(c, { dirty: true }) })),
+      moreOpen: s.more, moreBg: s.more ? T.seg : 'transparent',
+      toggleMore: () => this.upd(c => ({ more: !c.more, menu: false, picker: null }))
+    };
+
+    // ---------- colour picker
+    const pkr = s.picker || hexToHsv(target.color || '#E03131');
+    const pickFrom = (e, kind) => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const fx = Math.max(0, Math.min(1, (e.clientX - rect.left) / (rect.width || 1)));
+      const fy = Math.max(0, Math.min(1, (e.clientY - rect.top) / (rect.height || 1)));
+      this.upd(c => {
+        const p0 = c.picker || hexToHsv((c.sel ? c.ann[c.sel] : c.pen).color);
+        const p = kind === 'sv' ? Object.assign({}, p0, { s: fx, v: 1 - fy }) : Object.assign({}, p0, { h: Math.min(359.9, fx * 360) });
+        return Object.assign({ picker: p, hexDraft: null }, this.stylePatch(c, 'color', hsvToHex(p.h, p.s, p.v)));
+      });
+    };
+    const cp = {
+      open: !!s.picker,
+      ring: s.picker || !isPreset ? '0 0 0 2px ' + T.ringGap + ', 0 0 0 4px ' + T.accent : 'none',
+      toggle: () => this.upd(c => c.picker ? this.closePatch(c) : { picker: hexToHsv((c.sel ? c.ann[c.sel] : c.pen).color), hexDraft: null, more: false, menu: false }),
+      hueHex: hsvToHex(pkr.h, 1, 1), hex: target.color,
+      svX: (pkr.s * 216).toFixed(1), svY: ((1 - pkr.v) * 136).toFixed(1), hueX: (pkr.h / 360 * 216).toFixed(1),
+      svDown: e => { this.svDrag = true; if (e.currentTarget.setPointerCapture) e.currentTarget.setPointerCapture(e.pointerId); pickFrom(e, 'sv'); },
+      svMove: e => { if (this.svDrag) pickFrom(e, 'sv'); },
+      svUp: () => { this.svDrag = false; },
+      hueDown: e => { this.hueDrag = true; if (e.currentTarget.setPointerCapture) e.currentTarget.setPointerCapture(e.pointerId); pickFrom(e, 'hue'); },
+      hueMove: e => { if (this.hueDrag) pickFrom(e, 'hue'); },
+      hueUp: () => { this.hueDrag = false; },
+      hexText: s.hexDraft != null ? s.hexDraft : target.color,
+      onHex: e => {
+        const t = e.target.value.trim();
+        const hx = (t.charAt(0) === '#' ? t : '#' + t).toUpperCase();
+        this.upd(c => /^#[0-9A-F]{6}$/.test(hx) ? Object.assign({ hexDraft: t, picker: hexToHsv(hx) }, this.stylePatch(c, 'color', hx)) : { hexDraft: t });
+      },
+      onHexKey: e => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); this.upd(c => this.closePatch(c)); } },
+      hasRecent: s.recent.length > 0,
+      recent: s.recent.map(h => ({ hex: h, pick: () => this.upd(c => Object.assign({ picker: hexToHsv(h), hexDraft: null }, this.stylePatch(c, 'color', h))) }))
+    };
+
+    // ---------- annotations
+    const show = id => has(id) ? 'inline' : 'none';
+    const box = id => has(id) ? 'block' : 'none';
+    const fpx = pt => +(pt * PT_PX).toFixed(2);
+    const wpx = mm => +(mm * MM_PX).toFixed(2);
+    const textH = k => Math.round(fpx(A[k].fontPt) * 1.35 + 10 + Math.max(1, wpx(A[k].widthMm)) * 2);
+    const c1y = 92 + textH('c1'), c2y = 104 + textH('c2');
+    const callout = (k, x1, y1, tx, ty) => {
+      const w = Math.max(0.6, wpx(A[k].widthMm));
+      return {
+        disp: show(k), box: box(k), color: A[k].color, size: fpx(A[k].fontPt), y1, w,
+        border: (A[k].frame ? Math.max(1, w).toFixed(2) + 'px solid ' + A[k].color : Math.max(1, w).toFixed(2) + 'px solid transparent'),
+        e: endGeom(A[k].end, x1, y1, tx, ty, has(k), w)
+      };
+    };
+    const a3w = Math.max(0.4, wpx(A.a3.widthMm));
+    const ea = endGeom(A.a3.start, 688, 238, 822, 206, has('a3'), a3w);
+    const eb = endGeom(A.a3.end, 822, 206, 688, 238, has('a3'), a3w);
+    // the line stops where a filled arrowhead begins, so a dashed end never pokes out
+    const ux = (688 - 822), uy = (238 - 206), ul = Math.hypot(ux, uy);
+    const cutA = A.a3.start === 'arrow' ? ea.len * 0.8 : 0, cutB = A.a3.end === 'arrow' ? eb.len * 0.8 : 0;
+    const k4 = (A.f4.fontPt || 16) / 16;
+    const ys = FR.y + (FR.note + 13) * k4;
+    const a = {
+      c1: callout('c1', 506, c1y, 432.5, 215.6),
+      c2: callout('c2', 350, c2y, 343.3, 275),
+      a3: {
+        disp: show('a3'), color: A.a3.color, w: a3w, dash: dashFor(A.a3.line, a3w), ea, eb,
+        x1: (822 + ux / ul * cutA).toFixed(1), y1: (206 + uy / ul * cutA).toFixed(1),
+        x2: (688 - ux / ul * cutB).toFixed(1), y2: (238 - uy / ul * cutB).toFixed(1)
+      },
+      f4: {
+        disp: show('f4'), box: box('f4'), color: A.f4.color, ky: ys.toFixed(1),
+        leader: FR.x + ',' + ys.toFixed(1) + ' 452,' + ys.toFixed(1) + ' 433.5,383.5',
+        head: head(452, ys, 433.5, 383.5, 10, 3.8), aroundDisp: has('f4') && s.g.allAround ? 'inline' : 'none'
+      }
+    };
+    const imgIdsHere = ids.filter(id => A[id].kind === 'image' && has(id));
+    const imgs = imgIdsHere.map(id => {
+      const an = A[id];
+      return { src: an.src, alt: an.name || 'Pasted image', x: an.x.toFixed(1), y: an.y.toFixed(1), w: imW(id).toFixed(1), h: imH(id).toFixed(1), op: (an.opacity / 100).toFixed(2), border: an.frame ? '1px solid #2A2A28' : '0' };
+    });
+
+    // ---------- end highlight (hovering End A / End B)
+    const ENDPT = { a3: { A: [822, 206], B: [688, 238] }, c1: { B: [432.5, 215.6] }, c2: { B: [343.3, 275] } };
+    const hp = s.sel && s.hoverEnd && ENDPT[s.sel] && ENDPT[s.sel][s.hoverEnd] && has(s.sel) ? ENDPT[s.sel][s.hoverEnd] : null;
+    const hl = hp ? { show: true, disp: 'inline', x: hp[0], y: hp[1], tag: s.sel === 'a3' ? 'End ' + s.hoverEnd : 'Arrow end', tagX: hp[0] + 18, tagY: hp[1] + 12 } : { show: false, disp: 'none', x: 0, y: 0, tag: '', tagX: 0, tagY: 0 };
+
+    // ---------- GD&T frame
+    const g = s.g;
+    const gf = {
+      k: k4.toFixed(4), above: g.above,
+      rows: g.rows.map((r, ri) => ({
+        mt: ri === 0 ? '0' : '-1.5px',
+        symD: SYM[r.sym].d, tolText: (r.dia ? 'Ø' : '') + (r.val || '—'),
+        mods: r.mods.map(t => ({ t, circ: t.length === 1, plain: t.length > 1 })),
+        cells: r.d.map(x => ({ t: x.t || ' ', hasM: !!x.m, m: x.m }))
+      }))
+    };
+    const frameW = Math.max.apply(null, g.rows.map(r => 3 + FR.symW + FR.tolW + FR.dW * r.d.length)) * k4;
+    const frameBottom = FR.y + (FR.note + 26 + (g.rows.length - 1) * FR.rowH) * k4;
+
+    // ---------- hit areas, selection
+    const select = (id, extra) => () => this.upd(c => Object.assign({ tool: 'select', sel: id, cell: null, more: false, menu: false, hoverEnd: null, picker: null }, extra || {}));
+    const hits = [];
+    if (has('c1')) {
+      hits.push({ aria: 'Select annotation 1', tip: 'Text with arrow', pick: select('c1'), x: 500, y: 92, w: 206, h: c1y - 92 });
+      hits.push({ aria: 'Select annotation 1 (arrow)', tip: 'Text with arrow', pick: select('c1'), x: 440, y: c1y, w: 64, h: Math.max(10, 216 - c1y) });
+    }
+    if (has('c2')) hits.push({ aria: 'Select annotation 2', tip: 'Text with arrow', pick: select('c2'), x: 200, y: 104, w: 196, h: c2y - 104 });
+    if (has('a3')) hits.push({ aria: 'Select arrow 3', tip: 'Arrow', pick: select('a3'), x: 690, y: 202, w: 132, h: 36 });
+    const cells = cellsOf(g, k4);
+    if (has('f4')) {
+      cells.forEach(cl => hits.push({ aria: 'Change cell ' + cl.id + ' of frame 4', tip: 'Click to change this cell', pick: select('f4', { cell: cl.id }), x: cl.x, y: cl.y, w: cl.w, h: FR.cellH * k4 }));
+      hits.push({ aria: 'Change the note above frame 4', tip: 'Click to change the note', pick: select('f4', { cell: 'above' }), x: FR.x, y: FR.y, w: 130 * k4, h: FR.note * k4 });
+    }
+    imgIdsHere.forEach(id => hits.push({ aria: 'Select image ' + numOf(id), tip: 'Image', pick: select(id), x: A[id].x, y: A[id].y, w: imW(id), h: imH(id) }));
+
+    const GEOM = {
+      c1: { x: 428, y: 88, w: 282, h: 132 },
+      c2: { x: 196, y: 100, w: 204, h: 178 },
+      f4: { x: 482, y: 401, w: frameW + 8, h: frameBottom - 401 + 4 }
+    };
+    let selBox = { show: false, x: 0, y: 0, w: 0, h: 0 };
+    let handles = [];
+    let endTags = [];
+    if (s.sel && has(s.sel)) {
+      if (s.sel === 'a3') {
+        handles = [{ x: 822, y: 206, r: '50%' }, { x: 688, y: 238, r: '50%' }];
+        const tagStyle = k => s.hoverEnd === k ? { bg: T.accent, fg: '#FFFFFF' } : { bg: '#FFFFFF', fg: T.accent };
+        endTags = [Object.assign({ x: 830, y: 186, t: 'A' }, tagStyle('A')), Object.assign({ x: 666, y: 242, t: 'B' }, tagStyle('B'))];
+      } else if (A[s.sel].kind !== 'image') {
+        const r = GEOM[s.sel];
+        selBox = Object.assign({ show: true }, r);
+        handles = [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]].map(p => ({ x: p[0], y: p[1], r: '2px' }));
+        if (s.sel === 'c1') handles.push({ x: 432.5, y: 215.6, r: '50%' });
+        if (s.sel === 'c2') handles.push({ x: 343.3, y: 275, r: '50%' });
+      }
+    }
+
+    // ---------- selected image: move and resize by dragging
+    const selImg = s.sel && A[s.sel] && A[s.sel].kind === 'image' && has(s.sel) ? A[s.sel] : null;
+    const sheetK = el => {
+      const sh = el && el.closest ? el.closest('[data-sheet]') : null;
+      const r = sh ? sh.getBoundingClientRect() : null;
+      return r && r.width ? r.width / 990 : V.sc;
+    };
+    const grab = (e, mode, corner) => {
+      if (e.button !== 0 || !selImg) return;
+      e.stopPropagation();
+      this.imgDrag = { id: s.sel, mode, corner, cx: e.clientX, cy: e.clientY, x0: selImg.x, y0: selImg.y, w0: selImg.wMm * MM_PX, r: selImg.ratio, k: sheetK(e.currentTarget) };
+      if (e.currentTarget.setPointerCapture) e.currentTarget.setPointerCapture(e.pointerId);
+    };
+    const siW = selImg ? imW(s.sel) : 0, siH = selImg ? imH(s.sel) : 0;
+    const ie = selImg ? {
+      show: true, x: selImg.x.toFixed(1), y: selImg.y.toFixed(1), w: siW.toFixed(1), h: siH.toFixed(1),
+      down: e => grab(e, 'move', -1),
+      move: e => {
+        const d = this.imgDrag;
+        if (!d) return;
+        const dx = (e.clientX - d.cx) / d.k, dy = (e.clientY - d.cy) / d.k;
+        this.upd(c => {
+          let p;
+          if (d.mode === 'move') p = { x: d.x0 + dx, y: d.y0 + dy };
+          else {
+            const right = d.corner === 1 || d.corner === 3, bottom = d.corner >= 2;
+            const w = Math.max(12, d.w0 + ((right ? dx : -dx) + (bottom ? dy : -dy) * d.r) / 2);
+            p = { wMm: +(w / MM_PX).toFixed(1), x: right ? d.x0 : d.x0 + d.w0 - w, y: bottom ? d.y0 : d.y0 + (d.w0 - w) / d.r };
+          }
+          const ann = Object.assign({}, c.ann);
+          ann[d.id] = Object.assign({}, ann[d.id], p);
+          const drafts = Object.assign({}, c.drafts); delete drafts[d.id + '.wMm'];
+          return { ann, drafts, tabs: this.docPatch(c, { dirty: true }) };
+        });
+      },
+      up: () => { this.imgDrag = null; },
+      corners: [[0, 0], [1, 0], [0, 1], [1, 1]].map((q, i) => ({
+        x: (selImg.x + q[0] * siW).toFixed(1), y: (selImg.y + q[1] * siH).toFixed(1),
+        aria: ['Top-left', 'Top-right', 'Bottom-left', 'Bottom-right'][i] + ' corner: resize',
+        cursor: i === 0 || i === 3 ? 'nwse-resize' : 'nesw-resize',
+        down: e => grab(e, 'resize', i)
+      }))
+    } : { show: false, x: 0, y: 0, w: 0, h: 0, down: noop, move: noop, up: noop, corners: [] };
+
+    // ---------- GD&T cell editor
+    const curCell = s.sel === 'f4' && has('f4') && s.cell ? (s.cell === 'above' ? { id: 'above', kind: 'above', x: FR.x, y: FR.y, w: 130 * k4, ri: 0 } : cells.find(c => c.id === s.cell)) : null;
+    const cellBox = curCell ? { show: true, x: curCell.x, y: curCell.y, w: curCell.w, h: (curCell.kind === 'above' ? FR.note : FR.cellH) * k4 } : { show: false, x: 0, y: 0, w: 0, h: 0 };
+    const addDatums = (s.sel === 'f4' && has('f4')) ? g.rows.map((r, ri) => ({ r, ri })).filter(o => o.r.d.length < 3).map(o => ({
+      aria: 'Add a datum to line ' + (o.ri + 1),
+      x: FR.x + (1.5 + FR.symW + FR.tolW + FR.dW * o.r.d.length) * k4 + 6,
+      y: FR.y + (FR.note + 1.5 + o.ri * FR.rowH) * k4 + 1.5,
+      pick: () => this.upd(c => {
+        const rows = c.g.rows.slice();
+        rows[o.ri] = Object.assign({}, rows[o.ri], { d: rows[o.ri].d.concat([{ t: '', m: '' }]) });
+        return { g: Object.assign({}, c.g, { rows }), cell: 'r' + o.ri + '.d' + (rows[o.ri].d.length - 1), tabs: this.docPatch(c, { dirty: true }) };
+      })
+    })) : [];
+    const kind = curCell ? curCell.kind : null;
+    const pkW = { sym: 290, tol: 330, datum: 300, above: 270 }[kind] || 280;
+    const anchor = curCell ? P(curCell.x + curCell.w / 2, frameBottom + 1) : { x: 0, y: 0 };
+    const pkX = Math.max(8, Math.min(cw - pkW - 8, anchor.x - 34));
+    const ri = curCell ? curCell.ri : 0;
+    const rw = g.rows[ri];
+    const di = kind === 'datum' ? curCell.di : -1;
+    const btn = on => on ? T.btnOn : T.btnOff;
+    const onKey = e => {
+      if (e.key === 'Tab') { e.preventDefault(); this.upd(c => ({ cell: this.nextCell(c) })); }
+      else if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); this.upd(() => ({ cell: null })); }
+    };
+    const lineTag = g.rows.length > 1 ? ' · line ' + (ri + 1) : '';
+    const pk = {
+      show: !!curCell && !s.overview, x: pkX, y: anchor.y + 12, w: pkW,
+      arrowX: Math.max(12, Math.min(pkW - 24, anchor.x - pkX - 6)),
+      title: { sym: 'Characteristic', tol: 'Tolerance zone', datum: 'Datum ' + (di + 1), above: 'Note above the frame' }[kind] || '',
+      sub: kind === 'sym' ? SYM[rw.sym].label + lineTag : (kind === 'datum' ? ['Primary', 'Secondary', 'Tertiary'][di] + lineTag : lineTag.replace(' · ', '')),
+      isSym: kind === 'sym', isTol: kind === 'tol', isDatum: kind === 'datum', isAbove: kind === 'above',
+      families: FAMILIES.map(f => ({
+        name: f.name,
+        items: f.keys.map(k => { const on = rw.sym === k; const b = btn(on); return { label: SYM[k].label, d: SYM[k].d, on, bg: b.bg, fg: b.fg, border: b.border, pick: () => this.setRow(ri, { sym: k }, { cell: 'r' + ri + '.tol' }) }; })
+      })),
+      dia: Object.assign({ on: rw.dia }, btn(rw.dia)),
+      toggleDia: () => this.upd(c => this.rowPatch(c, ri, { dia: !c.g.rows[ri].dia })),
+      val: rw.val, onVal: e => this.setRow(ri, { val: e.target.value }),
+      mods: MODS.map(m => {
+        const on = rw.mods.indexOf(m.t) >= 0; const b = btn(on);
+        return {
+          t: m.t, label: m.label, on, circ: m.t.length === 1, plain: m.t.length > 1, bg: b.bg, fg: b.fg, border: b.border,
+          pick: () => this.upd(c => { const cm = c.g.rows[ri].mods; return this.rowPatch(c, ri, { mods: cm.indexOf(m.t) >= 0 ? cm.filter(x => x !== m.t) : cm.concat([m.t]) }); })
+        };
+      }),
+      datumVal: di >= 0 ? rw.d[di].t : '',
+      onDatum: e => { const v = e.target.value.toUpperCase(); this.upd(c => { const d = c.g.rows[ri].d.slice(); d[di] = Object.assign({}, d[di], { t: v }); return this.rowPatch(c, ri, { d }); }); },
+      dmods: DMODS.map(m => {
+        const on = di >= 0 && rw.d[di].m === m.t; const b = btn(on);
+        return { t: m.t, label: m.label, on, bg: b.bg, fg: b.fg, border: b.border, pick: () => this.upd(c => { const d = c.g.rows[ri].d.slice(); d[di] = Object.assign({}, d[di], { m: d[di].m === m.t ? '' : m.t }); return this.rowPatch(c, ri, { d }); }) };
+      }),
+      removeDatum: () => this.upd(c => { const d = c.g.rows[ri].d.slice(); d.splice(di, 1); return Object.assign(this.rowPatch(c, ri, { d }), { cell: 'r' + ri + '.tol' }); }),
+      above: g.above,
+      onAbove: e => { const v = e.target.value; this.upd(c => ({ g: Object.assign({}, c.g, { above: v }), tabs: this.docPatch(c, { dirty: true }) })); },
+      onKey,
+      next: () => this.upd(c => ({ cell: this.nextCell(c) })),
+      close: () => this.upd(() => ({ cell: null }))
+    };
+
+    // ---------- list
+    const symText = r => SYM[r.sym].label + ' ' + (r.dia ? 'Ø' : '') + r.val + (r.mods.length ? ' (' + r.mods.join(', ') + ')' : '') + (r.d.filter(x => x.t).length ? ' | ' + r.d.filter(x => x.t).map(x => x.t).join(' | ') : '');
+    const FIXED = {
+      c1: { text: 'Position du trou à confirmer', zone: zone(432, 215), ctr: [560, 160], bub: [494, 88] },
+      c2: { text: 'Chanfrein 1×45° manquant ?', zone: zone(343, 275), ctr: [298, 190], bub: [194, 100] },
+      a3: { text: 'Arrow', zone: zone(688, 238), ctr: [755, 222], bub: [836, 200] },
+      f4: { text: g.rows.map(symText).join(' / '), zone: zone(433, 383), ctr: [585, 446], bub: [474, 400] }
+    };
+    const info = id => {
+      if (FIXED[id]) return FIXED[id];
+      const an = A[id], w = imW(id), h = imH(id);
+      return { text: an.name || 'Pasted image', zone: zone(an.x + w / 2, an.y + h / 2), ctr: [an.x + w / 2, an.y + h / 2], bub: [an.x - 4, an.y - 4] };
+    };
+    const rows = [];
+    if (hasDoc) {
+      ids.forEach(id => {
+        const an = A[id];
+        if (s.deleted.indexOf(id) >= 0) return;
+        if (an.kind === 'image' ? an.doc !== doc.name : !doc.main) return;
+        const inf = info(id);
+        rows.push({ page: an.kind === 'image' ? an.page : 1, id, n: numOf(id), kind: KIND[an.kind], text: inf.text, zone: inf.zone, color: an.color });
+      });
+      if (doc.main) OTHER.forEach((o, i) => rows.push({ page: o.page, id: 'o' + i, n: o.n, kind: KIND[o.kind], text: o.text, zone: o.zone, color: o.color }));
+    }
+    const listPages = rows.map(r => r.page).filter((p, i, arr) => arr.indexOf(p) === i).sort((x, y) => x - y);
+    const groups = listPages.map(pg => ({
+      page: pg,
+      items: rows.filter(r => r.page === pg).map(r => ({
+        n: r.n, text: r.text, zone: r.zone, kind: r.kind, color: r.color,
+        bg: (s.sel === r.id && doc.page === r.page) ? T.rowSel : 'transparent',
+        pick: () => this.upd(c => {
+          if (r.id.charAt(0) === 'o') return { tabs: this.docPatch(c, { page: r.page, view: FIT }), sel: null, cell: null, overview: false };
+          const ctr = info(r.id).ctr;
+          return { tabs: this.docPatch(c, { page: r.page, view: zoomOn(ctr[0], ctr[1], 1.8) }), tool: 'select', sel: r.id, cell: null, overview: false };
+        })
+      }))
+    })).map(gp => Object.assign(gp, { count: gp.items.length }));
+    const panelOpen = hasDoc && s.panel;
+    const bubbles = panelOpen ? ids.filter(has).map(id => ({ x: info(id).bub[0], y: info(id).bub[1], n: numOf(id), bg: A[id].color })) : [];
+
+    // ---------- view, wheel and drag
+    const fitOn = Math.abs(V.sc - 1) < 0.01 && Math.abs(V.tx) < 1 && Math.abs(V.ty) < 1;
+    const zoomAround = (k, mx, my) => this.upd(c => {
+      const d = c.tabs[c.active]; const vv = d.view;
+      const sc = Math.max(0.4, Math.min(5, vv.sc * k));
+      const ccw = 1440 - 52 - (c.panel ? 300 : 0);
+      const px = mx == null ? ccw / 2 : mx, py = my == null ? 428 : my;
+      const sx = 495 + (px - ccw / 2 - vv.tx) / vv.sc, sy = 350 + (py - 428 - vv.ty) / vv.sc;
+      return { tabs: this.docPatch(c, { view: { sc, tx: px - ccw / 2 - (sx - 495) * sc, ty: py - 428 - (sy - 350) * sc } }) };
+    });
+    const v = {
+      sc: V.sc.toFixed(4), tx: V.tx.toFixed(1), ty: V.ty.toFixed(1), label: Math.round(62 * V.sc) + ' %',
+      fitOn, fitBg: fitOn ? T.accentSoft : 'transparent', fitFg: fitOn ? T.accentFg : T.text,
+      zoomIn: () => zoomAround(1.26), zoomOut: () => zoomAround(1 / 1.26),
+      fit: () => this.upd(c => ({ tabs: this.docPatch(c, { view: FIT }), cell: null }))
+    };
+    const toCanvas = e => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const k = rect.width ? cw / rect.width : 1;
+      return [(e.clientX - rect.left) * k, (e.clientY - rect.top) * k];
+    };
+    const onWheel = e => {
+      if (!hasDoc || s.overview || s.picker) return;
+      const p = toCanvas(e);
+      zoomAround(e.deltaY < 0 ? 1.12 : 1 / 1.12, p[0], p[1]);
+    };
+    const onDown = e => {
+      this.hot = true;
+      if (!hasDoc || s.overview) return;
+      if (s.tool === 'hand' || e.button === 1) {
+        const p = toCanvas(e);
+        this.drag = { x: p[0], y: p[1], tx: V.tx, ty: V.ty };
+        if (e.currentTarget.setPointerCapture) e.currentTarget.setPointerCapture(e.pointerId);
+        if (e.button === 1) e.preventDefault();
+      }
+    };
+    const toSheet = q => [495 + (q[0] - cw / 2 - V.tx) / V.sc, 350 + (q[1] - ch / 2 - V.ty) / V.sc];
+    const onMove = e => {
+      if (hasDoc && !s.overview) this.lastPt = toSheet(toCanvas(e));
+      if (!this.drag) return;
+      const p = toCanvas(e);
+      const d0 = this.drag;
+      this.setView({ sc: V.sc, tx: d0.tx + p[0] - d0.x, ty: d0.ty + p[1] - d0.y });
+    };
+    const onUp = () => { this.drag = null; };
+
+    const clamp = (q, lo, hi) => Math.max(lo, Math.min(hi, q));
+    const vx0 = clamp(495 + (-cw / 2 - V.tx) / V.sc, 0, 990), vx1 = clamp(495 + (cw / 2 - V.tx) / V.sc, 0, 990);
+    const vy0 = clamp(350 + (-ch / 2 - V.ty) / V.sc, 0, 700), vy1 = clamp(350 + (ch / 2 - V.ty) / V.sc, 0, 700);
+    const km = 160 / 990;
+    const mm = {
+      show: hasDoc && !s.overview && V.sc > 1.05,
+      d: thumbPath(doc.seed + doc.page - 1),
+      x: (vx0 * km).toFixed(1), y: (vy0 * km).toFixed(1), w: Math.max(6, (vx1 - vx0) * km).toFixed(1), h: Math.max(6, (vy1 - vy0) * km).toFixed(1)
+    };
+
+    // ---------- folios
+    const annByPage = {};
+    rows.forEach(r => { annByPage[r.page] = (annByPage[r.page] || 0) + 1; });
+    const pages = [];
+    for (let i = 0; i < (doc.pages || 0); i++) {
+      const n = i + 1, curP = doc.page === n, cnt = annByPage[n] || 0;
+      pages.push({
+        n, d: thumbPath(doc.seed + i), aria: 'Folio ' + n,
+        ring: curP ? '0 0 0 2px ' + T.accent : '0 0 0 1px ' + T.pillBorder,
+        weight: curP ? 600 : 500, numColor: curP ? T.accentFg : T.text,
+        hasAnn: cnt > 0, annLabel: cnt + (cnt > 1 ? ' annotations' : ' annotation'),
+        pick: () => this.upd(c => ({ tabs: this.docPatch(c, { page: n, view: FIT }), overview: false, sel: null, cell: null }))
+      });
+    }
+    const nav = {
+      prev: () => this.upd(c => ({ tabs: this.docPatch(c, { page: Math.max(1, c.tabs[c.active].page - 1), view: FIT }), sel: null, cell: null, picker: null })),
+      next: () => this.upd(c => ({ tabs: this.docPatch(c, { page: Math.min(c.tabs[c.active].pages, c.tabs[c.active].page + 1), view: FIT }), sel: null, cell: null, picker: null })),
+      overview: () => this.upd(() => ({ overview: true, sel: null, cell: null, more: false, picker: null }))
+    };
+
+    // ---------- command palette
+    const runTool = id => () => this.upd(() => ({ tool: id, sel: null, cell: null, palette: false, query: '', overview: false }));
+    const COMMANDS = [
+      { group: 'Tool', label: 'Select', key: 'V', run: runTool('select') },
+      { group: 'Tool', label: 'Text', key: 'T', run: runTool('text') },
+      { group: 'Tool', label: 'Arrow / line', key: 'A', run: runTool('arrow') },
+      { group: 'Tool', label: 'Shape', key: 'R', run: runTool('shape') },
+      { group: 'Edit', label: 'Paste', key: 'Ctrl+V', run: () => { this.upd(() => ({ palette: false, query: '' })); this.pasteClipboard(); } },
+      { group: 'Tool', label: 'GD&T frame', key: 'G', run: runTool('gdt') },
+      { group: 'Tool', label: 'Dimension', key: 'D', run: runTool('dimension') },
+      { group: 'View', label: 'Fit the folio', key: 'Ctrl+0', run: () => this.upd(c => ({ tabs: this.docPatch(c, { view: FIT }), palette: false, query: '' })) },
+      { group: 'View', label: 'All folios', key: 'F3', run: () => this.upd(() => ({ overview: true, palette: false, query: '' })) },
+      { group: 'View', label: 'Annotation list', key: 'F4', run: () => this.upd(c => ({ panel: !c.panel, palette: false, query: '' })) },
+      { group: 'Folio', label: 'Next folio', key: 'PgDn', run: () => this.upd(c => ({ tabs: this.docPatch(c, { page: Math.min(c.tabs[c.active].pages, c.tabs[c.active].page + 1), view: FIT }), palette: false, query: '' })) },
+      { group: 'Folio', label: 'Previous folio', key: 'PgUp', run: () => this.upd(c => ({ tabs: this.docPatch(c, { page: Math.max(1, c.tabs[c.active].page - 1), view: FIT }), palette: false, query: '' })) },
+      { group: 'File', label: 'Save', key: 'Ctrl+S', run: () => this.upd(c => ({ tabs: this.docPatch(c, { dirty: false }), palette: false, query: '' })) },
+      { group: 'File', label: 'Open…', key: 'Ctrl+O', run: () => this.upd(() => ({ newTab: true, palette: false, query: '' })) },
+      { group: 'File', label: 'Export as images…', key: '', run: () => this.upd(() => ({ palette: false, query: '' })) },
+      { group: 'File', label: 'Export the list of annotations…', key: '', run: () => this.upd(() => ({ palette: false, query: '' })) },
+      { group: 'File', label: 'Insert folios…', key: '', run: () => this.upd(() => ({ palette: false, query: '' })) },
+      { group: 'File', label: 'Document properties', key: 'Alt+Enter', run: () => this.upd(() => ({ palette: false, query: '' })) }
+    ];
+    const q = s.query.trim().toLowerCase();
+    const found = COMMANDS.filter(cm => !q || (cm.label + ' ' + cm.group).toLowerCase().indexOf(q) >= 0).slice(0, 9);
+    const pal = {
+      show: s.palette, query: s.query,
+      onQuery: e => { const v2 = e.target.value; this.upd(() => ({ query: v2 })); },
+      onKey: e => {
+        if (e.key === 'Enter' && found.length) { e.preventDefault(); found[0].run(); }
+        else if (e.key === 'Escape') { e.preventDefault(); this.upd(() => ({ palette: false, query: '' })); }
+      },
+      items: found.map((cm, i) => ({ group: cm.group, label: cm.label, key: cm.key, run: cm.run, bg: i === 0 ? T.rowSel : 'transparent' })),
+      none: found.length === 0
+    };
+
+    const lb = panelOpen ? T.btnOn : T.btnOff;
+    const closeMenus = () => this.upd(c => this.closePatch(c));
+    return {
+      T, tabs, toolGroups, bar, cp, a, imgs, ie, hl, gf, bubbles, hits, selBox, handles, endTags, cellBox, addDatums, pk, v, mm, nav, pal,
+      doc, groups, annCount: rows.length,
+      hasDoc, noDoc: !hasDoc, showSheet: hasDoc && !s.overview,
+      dockOpacity: hasDoc ? 1 : 0.35,
+      panelOpen,
+      listBtn: { bg: lb.bg, fg: lb.fg, border: lb.border },
+      togglePanel: () => this.upd(c => ({ panel: !c.panel })),
+      overview: { show: hasDoc && s.overview, pages, close: () => this.upd(() => ({ overview: false })) },
+      canvasCursor: s.tool === 'hand' ? 'grab' : (s.tool === 'select' ? 'default' : 'crosshair'),
+      hitPE: s.tool === 'hand' ? 'none' : 'auto',
+      onWheel, onDown, onMove, onUp,
+      onEnter: () => { this.hot = true; },
+      onLeave: () => { this.hot = false; },
+      onDragOver: e => { if (hasDoc && !s.overview) e.preventDefault(); },
+      onDrop: e => {
+        if (!hasDoc || s.overview) return;
+        e.preventDefault();
+        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (!f) return;
+        this.readFile(f, toSheet(toCanvas(e)));
+      },
+      onContext: e => {
+        e.preventDefault();
+        if (!hasDoc || s.overview) return;
+        const q = toCanvas(e), at = toSheet(q);
+        this.upd(c => Object.assign(this.closePatch(c), { ctxMenu: { x: Math.min(q[0], cw - 188), y: Math.min(q[1], ch - 48), at } }));
+      },
+      overlayContext: e => { e.preventDefault(); closeMenus(); },
+      cm: s.ctxMenu ? {
+        show: true, x: s.ctxMenu.x.toFixed(0), y: s.ctxMenu.y.toFixed(0),
+        paste: () => { const at = s.ctxMenu.at; this.upd(c => this.closePatch(c)); this.pasteClipboard(at); }
+      } : { show: false, x: 0, y: 0, paste: noop },
+      deselect: () => this.upd(c => Object.assign(this.closePatch(c), { sel: null, cell: null, hoverEnd: null })),
+      saveLabel: doc.dirty ? 'Save' : 'Saved', saveBg: doc.dirty ? T.accent : T.saveOff, saveFg: doc.dirty ? '#FFFFFF' : T.saveOffFg,
+      save: () => this.upd(c => ({ tabs: this.docPatch(c, { dirty: false }) })),
+      undoFg: s.deleted.length ? T.icon : T.iconOff,
+      undo: () => this.upd(c => c.deleted.length ? { deleted: c.deleted.slice(0, -1) } : {}),
+      newTab: () => this.upd(() => ({ newTab: true, sel: null, cell: null, overview: false, picker: null })),
+      openPalette: () => this.upd(() => ({ palette: true, query: '', menu: false, more: false, picker: null })),
+      menuOpen: s.menu, anyOverlay: s.menu || s.more || s.palette || !!s.picker || !!s.ctxMenu, overlayBg: s.palette ? T.scrim : 'transparent',
+      menuBg: s.menu ? T.seg : 'transparent',
+      toggleMenu: () => this.upd(c => ({ menu: !c.menu, more: false, palette: false, picker: null })),
+      closeMenus,
+      openFirstRecent: () => this.upd(c => {
+        const r = RECENT[0];
+        const tabs2 = c.tabs.concat([{ name: r.name, pages: r.pages, title: r.title, num: r.num, main: false, page: 1, view: FIT, dirty: false, seed: 9 }]);
+        return { tabs: tabs2, active: tabs2.length - 1, newTab: false };
+      }),
+      recent: RECENT.map((r, i) => Object.assign({}, r, {
+        d: thumbPath(i + 3), aria: 'Open ' + r.name, border: i === 0 ? '0' : '1px solid ' + T.border,
+        open: () => this.upd(c => {
+          const at = c.tabs.findIndex(t => t.name === r.name);
+          if (at >= 0) return { active: at, newTab: false };
+          const tabs2 = c.tabs.concat([{ name: r.name, pages: r.pages, title: r.title, num: r.num, main: false, page: 1, view: FIT, dirty: false, seed: 3 + i }]);
+          return { tabs: tabs2, active: tabs2.length - 1, newTab: false };
+        })
+      })),
+      menuItems: [
+        { label: 'Open…', key: 'Ctrl+O', sep: false, run: () => this.upd(() => ({ newTab: true, menu: false })) },
+        { label: 'Find a command…', key: 'Ctrl+K', sep: false, run: () => this.upd(() => ({ palette: true, menu: false })) },
+        { label: 'Save as…', key: 'Ctrl+Shift+S', sep: true, run: closeMenus },
+        { label: 'Export as images…', key: '', sep: false, run: closeMenus },
+        { label: 'Export the list of annotations…', key: '', sep: false, run: closeMenus },
+        { label: 'Insert folios…', key: '', sep: true, run: closeMenus },
+        { label: 'Document properties', key: 'Alt+Enter', sep: false, run: closeMenus },
+        { label: 'Keyboard shortcuts', key: '?', sep: false, run: closeMenus },
+        { label: 'Light / dark theme', key: '', sep: true, run: closeMenus },
+        { label: 'Close the tab', key: 'Ctrl+W', sep: false, run: closeMenus }
+      ],
+      moreItems: ctx === 'image' ? [
+        { label: 'Replace the image…', key: '' },
+        { label: 'Rotate 90°', key: 'Ctrl+R' },
+        { label: 'Bring to front', key: 'Ctrl+]' },
+        { label: 'Send to back', key: 'Ctrl+[' },
+        { label: 'Lock', key: '' }
+      ] : [
+        { label: 'Bring to front', key: 'Ctrl+]' },
+        { label: 'Send to back', key: 'Ctrl+[' },
+        { label: 'Add an arrow', key: 'Ctrl+L' },
+        { label: 'Copy the style', key: 'Ctrl+Alt+C' },
+        { label: 'Lock', key: '' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
